@@ -1,0 +1,57 @@
+# The docs site's pictures of the calendar (147): gallery `Page` or `Page--cell`.
+showcase = "SceneCalendar"
+
+# The window's part: its picture, and its visual settings as chips that change
+# only "Your changes" (no picture per value yet).
+[[card]]
+part = "The window"
+title = "The window"
+icon = "calendar_month"
+[[card.shot]]
+label = "Week"
+shot = "SceneCalendar"
+caption = "The calendar window over the desktop, in its week view."
+
+[[card]]
+part = "The window"
+title = "Opens on"
+setting = "window.view"
+
+[[card]]
+part = "The window"
+title = "Sidebar"
+setting = "window.sidebar"
+
+[[card]]
+part = "The window"
+title = "Times"
+setting = "time_format"
+
+[[card]]
+part = "The window"
+title = "Week starts"
+setting = "week_start"
+
+# The other settings by purpose (a key, or a prefix of keys).
+[[group]]
+title = "Calendars and syncing"
+settings = [
+  "enable",
+  "default_calendar",
+  "edit",
+  "refresh_min",
+  "undo_sec",
+  "modes",
+]
+
+[[group]]
+title = "The window"
+settings = ["window"]
+
+[[group]]
+title = "The widget"
+settings = ["widget"]
+
+[[group]]
+title = "The lock screen"
+settings = ["lock"]

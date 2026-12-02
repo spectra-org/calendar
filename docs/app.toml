@@ -1,0 +1,40 @@
+# The docs site's Apps page of the calendar (147): how it runs, its accounts
+# and what it supports. Facts from the code; keep it short.
+module = "spectra-calendar"
+alone = "The window (week, month, year, agenda) and the CLI"
+shell_adds = "A desktop widget, events on the lock screen"
+
+standalone = [
+  "The window (`spectra-calendar app`): day, week, month, year and agenda views; add, change and delete events.",
+  "A service that syncs in the background and keeps a cache of your events.",
+  "`spectra-calendar list|sync|status` from a terminal.",
+]
+with_shell = [
+  "A calendar widget on the desktop or in the dock, and your next events on the lock screen.",
+  "Events open in a sheet and an editor inside the shell; the launcher's Calendar row opens the window.",
+  "Sharing mode hides event details from a screen share; colours and look follow the shell live.",
+]
+accounts = [
+  "Add an account on the window's **Accounts** page (at the foot of the sidebar) or with `spectra-calendar login <url>`: Nextcloud signs in in the browser, any other CalDAV server with address, user and password.",
+  "Passwords go to the keyring, or come from `password_file` / `password_command`.",
+]
+
+[services]
+columns = ["Server", "What works", "Sign-in"]
+rows = [
+  [
+    "Nextcloud",
+    "Events: read, add, change, delete (checked against the server's version); shared calendars marked",
+    "Browser sign-in (Login Flow v2), an app password is made",
+  ],
+  [
+    "Other CalDAV servers",
+    "Events: read, add, change, delete; repeating events",
+    "Address, user and password",
+  ],
+  [
+    "Tasks (VTODO)",
+    "Not shown",
+    "",
+  ],
+]

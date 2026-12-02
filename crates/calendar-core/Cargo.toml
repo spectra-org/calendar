@@ -1,0 +1,18 @@
+[package]
+name = "spectra-calendar-core"
+version = "0.3.2"
+edition.workspace = true
+license.workspace = true
+
+# No runtime, no Spectra crate: the service and every client build on this alone.
+[dependencies]
+anyhow = "1.0.104"
+serde = { version = "1.0.229", features = ["derive"] }
+schemars = "1.2.3"
+serde_json = "1.0.154"
+spectra-accounts = { git = "https://github.com/spectra-org/kit", tag = "v0.3.0", default-features = false }
+toml = "1.1.8"
+spectra-servicekit = { git = "https://github.com/spectra-org/kit", tag = "v0.3.0", default-features = false }
+
+[dev-dependencies]
+tempfile = "3.27.0"

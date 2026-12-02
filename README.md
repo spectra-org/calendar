@@ -1,0 +1,107 @@
+# Spectra Calendar
+
+CalDAV calendars (Nextcloud and others) for the Spectra shell: part of
+Spectra (decisions 067, 069, 070, 087) but optional and self-contained
+since 090, like [music](https://github.com/spectra-org/music).
+
+- `crates/calendar-core` (`spectra-calendar-core`): the model (wire types,
+  `state.calendar`), the config (`calendar.toml`), the service protocol,
+  paths and how to start the service. No runtime; what every client builds
+  on.
+- `crates/calendar-service` (`spectra-calendar`, binary `spectra-calendar`):
+  the service (`src/service/`, its own bus `src/hub.rs`), the calendar loop
+  (`src/run/`), CalDAV (`src/caldav/`: client, sharing, sync, Nextcloud
+  login), iCalendar (`src/ical/`), what it keeps on disk (`src/store/`),
+  quick add (`src/quick.rs`) and the CLI (`src/cli/`).
+- `shell/`: the QML packages Spectra's shell links in: `modules/calendar`
+  (data; `CalendarLink` is the connection to the service) and
+  `designs/minimal/calendar` (agenda, month, week, days, popover, sheet,
+  editor, lock entry, year, and `window/`: the app window, 103), and the
+  app entry `calendar-app.qml`. The widget frame lives in Spectra's design.
+- `nix/`: the package (`nix build .#spectra-calendar`).
+
+## How it works now
+
+- One service per session, `spectra-calendar serve`, does CalDAV discovery, ctag sync, repeat expansion, writes (ETag-checked), the cache and the privacy cut. Socket `$XDG_RUNTIME_DIR/spectra-calendar.sock` (or `<SPECTRA_SOCKET>-calendar`), its own bus (`hub.rs`), log `calendar/service.log` in the state dir.
+- Clients: Spectra's shell (`CalendarLink` in `modules/calendar`: the widget, lock entry, sheet, editor), the calendar window (`calendar-app.qml`, its own Quickshell process through `spectra-qsapp`, IPC target `calendarapp`), the CLI (`spectra calendar …` runs the same), and the Spectra daemon ([`shell: crates/calendar-client`](https://github.com/spectra-org/shell/blob/master/crates/calendar-client): keeps the service running, sends the share privacy `host`, mirrors `state.calendar` without events; addresses and sign-ins stripped by `CalendarInfo::for_host`).
+- The daemon starts it while the calendar is on (on where installed unless the config sets `enable`; it runs with no account too, the widget then hides); the shell starts it after ~4 s when none answers. A missing binary is logged once.
+- Accounts live in the app (`calendar/accounts.json`, the accounts kit); passwords in the keyring under the account name, or `password_file`/`password_command`.
+- Config: `SPECTRA_CALENDAR_CONFIG`, else `calendar.toml`, else `[calendar]` in config.toml. Main keys: `refresh_min`, `week_start`, `time_format`, `edit`, `[widget]` (size, view = "agenda" default, month, toggles, shared_mark), `[window]`, `[modes] sharing`, `[lock]`.
+- What it keeps in `calendar/` in the state dir: the cache, `shown.json` (hidden calendars), held deletes (sent before a `quit`), `accounts.json`, the logs.
+- Updates: a changed unit restarts on `home-manager switch`; the daemon quits and restarts a service of another install (108); `spectra-org/shell/tools/dev --watch` runs `spectra-calendar restart` on each rebuild.
+- History: decisions 067 (CalDAV, widget, lock entry), 069 (editing), 070 (share marks), 087 (Agenda default; replaced 067's default view), 090 (its own app), 103 (the window), 106 (accounts in the app), 108 (stale builds) ([shell: docs/decisions](https://github.com/spectra-org/shell/blob/master/docs/decisions)).
+
+## Use
+
+```
+spectra-calendar login https://cloud.example.com   # Nextcloud in the browser; app password to the keyring; adds the account to the app
+spectra-calendar list | sync | status | show <id> | hide <id> [--account <n>] | logout <name> | quit | restart
+spectra-calendar app [open|toggle|close|quit] [--qs <path>] [--shell-dir <dir>]   # the calendar window (103)
+```
+
+The window (103) is its own Quickshell process, `qs -p shell/calendar-app.qml`
+(IPC target `calendarapp`; output in `calendar/app.log` in the state dir),
+like the music app; it talks to the service only, so it works without
+Spectra. Config `[window]` in calendar.toml (`[calendar.window]` in
+config.toml): `window = "float"` (default) | `"tile"` | `"rules"`,
+`close = "hide"` (default) | `"quit"`, `view = "week"` (default) | `"day"` |
+`"month"` | `"agenda"` | `"year"` (the view it first opens with), `sidebar =
+true`. Clients see them as `state.calendar.app`. In Spectra: the global
+`spectra:calendar` (bind it yourself: `hl.bind("<your key>",
+(hl.dsp.global("spectra:calendar")))`), `qs ipc call calendar
+open|toggle|close`, the launcher row Calendar. Keys: `?` in the window.
+
+## Accounts (106)
+
+Accounts live in the app, not the config: the window's sidebar has
+**Accounts** at its foot (the accounts kit's page, as in the music app):
+the list, an account's detail (sync, server, sign-in, its calendars, Test
+connection, Sign in / Sign out / Remove, open its web calendar) and **Add
+account**: Nextcloud (sign in with the browser, Login Flow v2; the app
+password goes to the keyring) or CalDAV (address, user, password, checked
+with the server). They are kept in `calendar/accounts.json` in the state
+dir (never a secret); passwords in the keyring under the account's name (as
+before), or where the config points (`password_file`, `password_command`).
+`spectra-calendar login` adds to the same file.
+
+`[[accounts]]` in the config still work and stay **managed by config**:
+shown with a lock, read-only here; on a fresh install they say "Sign in
+needed" until signed in (or just work with a password file or command).
+Where the calendar ran before, the config's accounts are copied into the
+app once (logged; the config is never written), so they may be removed
+there later. Accounts added in the app turn the calendar on unless the
+config sets `enable` itself. Code: `crates/calendar-core/src/accounts.rs`
+(merge, effective config), `crates/calendar-service/src/accounts/` (the
+actions, sign-ins behind the kit's `LoginFlow`, Test connection),
+`shell/modules/calendar/CalendarAccounts.qml`,
+`shell/designs/minimal/calendar/accounts/`. Gallery page `CalendarAccounts`.
+
+`spectra calendar …` runs the same. Config: `SPECTRA_CALENDAR_CONFIG`, else
+`~/.config/spectra/calendar.toml` (the keys of Spectra's `[calendar]` table
+at the top level; `enable` defaults to true), else the `[calendar]` table of
+Spectra's `config.toml`. Home Manager: `programs.spectra.calendar.enable`
+(and `.settings` for calendar.toml).
+
+The service listens on `$XDG_RUNTIME_DIR/spectra-calendar.sock` (protocol in
+Spectra's `docs/protocol.md`, "Calendar service") and keeps its cache,
+hidden calendars, held deletes and log in `~/.local/state/spectra/calendar/`.
+The Spectra daemon starts it while the calendar is on (also with no
+account) and tells it when a screen is shared (`host`); without a host it
+shows everything. Events never pass through the daemon.
+
+## The shared kit
+
+Rust: `spectra-rt`, `spectra-macros`, `spectra-secret`, `spectra-qsapp`, `spectra-accounts`,
+`spectra-servicekit` only. QML: the links in `shell/` into the QML kit [`kit: qml`](https://github.com/spectra-org/kit/blob/master/qml) (`core`,
+`modules/windows`, `modules/accounts`, the fonts, and from the minimal design `Look`, `blocks`, `accounts`,
+`motion`, `CalendarMenu`, `AppWindow`); `links.txt`
+lists the exact set.
+
+## Files
+
+- `crates/calendar-core/`: `model/` (wire types, `state.calendar`, `CalendarInfo::for_host`), `config/`, `protocol/`, `accounts.rs` (merge, effective config), `paths.rs`, `launch.rs`.
+- `crates/calendar-service/`: `service/`, `hub.rs`, `run/` (the loop), `caldav/` (dav, xml, http, share, sync, login), `ical/` (ics, write), `store/` (cache, shown, writes: held deletes), `view/`, `quick.rs` (quick add), `accounts/`, `secret.rs`, `cli/`.
+- `shell/calendar-app.qml`: the window's entry; `shell/modules/calendar/` (data, `CalendarLink`, `CalendarAccounts`), `shell/designs/minimal/calendar/` (views, popover, sheet, editor, lock entry, `window/`, `accounts/`), all linked into Spectra's shell.
+- `nix/`: the package.
+- Spectra side: [`shell: crates/calendar-client`](https://github.com/spectra-org/shell/blob/master/crates/calendar-client) (the daemon's client); the widget frame `CalendarWidget` and `CalendarMenu` in Spectra's minimal design.
+- Probes: `tools/calendar-keys-test/` (window keys); gallery pages `Calendar*` (e.g. CalendarSizes, CalendarViews, CalendarWindow, CalendarAccounts).

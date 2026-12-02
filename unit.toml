@@ -1,0 +1,16 @@
+# The unit's facts (126): what it is, its tier, its decisions and its live test.
+kind = "app"
+tier = "stable"
+what = "CalDAV calendars (Nextcloud and others): a service, the desktop widget, the lock entry and its own window."
+decisions = [67, 69, 70, 87, 90, 103]
+options = [
+  "programs.spectra.calendar",
+  "programs.spectra.shell.settings.calendar",
+  "programs.spectra.advanced.services.manage",
+]
+config = "calendar.toml or config.toml [calendar]"
+live = [
+  "nix develop -c spectra-org/shell/tools/gallery/render.sh <out> all CalendarSizes,CalendarViews,CalendarWindow,CalendarAccounts and look at the PNGs",
+  "a local radicale on 127.0.0.1 with password_file; the service from a copied build with temp XDG_RUNTIME_DIR, XDG_STATE_HOME and SPECTRA_CALENDAR_CONFIG under dbus-run-session",
+  "spectra-calendar list, sync, status against it: the radicale calendars and their events; never the user's Nextcloud or keyring",
+]

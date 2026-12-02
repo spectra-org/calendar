@@ -1,0 +1,7 @@
+singleton Calendar Calendar.qml
+singleton CalendarLink CalendarLink.qml
+singleton CalendarApp CalendarApp.qml
+singleton CalendarDesk CalendarDesk.qml
+singleton CalendarAccounts CalendarAccounts.qml
+singleton CalendarWrites CalendarWrites.qml
+singleton CalendarShares CalendarShares.qml
