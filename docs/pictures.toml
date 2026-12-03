@@ -1,36 +1,78 @@
 # The docs site's pictures of the calendar (147): gallery `Page` or `Page--cell`.
 showcase = "SceneCalendar"
 
-# The window's part: its picture, and its visual settings as chips that change
-# only "Your changes" (no picture per value yet).
-[[card]]
-part = "The window"
-title = "The window"
-icon = "calendar_month"
-[[card.shot]]
-label = "Week"
-shot = "SceneCalendar"
-caption = "The calendar window over the desktop, in its week view."
-
+# The window's part: one picture per value of each visual setting (the
+# chips swap it), the others at their defaults.
 [[card]]
 part = "The window"
 title = "Opens on"
+icon = "calendar_month"
 setting = "window.view"
+
+[[card.shot]]
+value = "week"
+shot = "SceneCalendarWeek"
+caption = "The week, the calendars in the sidebar."
+
+[[card.shot]]
+value = "day"
+shot = "SceneCalendarDay"
+
+[[card.shot]]
+value = "month"
+shot = "SceneCalendarMonth"
+
+[[card.shot]]
+value = "agenda"
+shot = "SceneCalendarAgenda"
+
+[[card.shot]]
+value = "year"
+shot = "SceneCalendarYear"
 
 [[card]]
 part = "The window"
 title = "Sidebar"
 setting = "window.sidebar"
 
+[[card.shot]]
+value = true
+shot = "SceneCalendarWeek"
+caption = "The month and your calendars beside the view."
+
+[[card.shot]]
+value = false
+shot = "SceneCalendarNoSidebar"
+caption = "The view takes the whole window; the menu button brings the sidebar back."
+
 [[card]]
 part = "The window"
 title = "Times"
 setting = "time_format"
 
+[[card.shot]]
+value = "24h"
+shot = "SceneCalendar24hClose--24h"
+caption = "The agenda close up: 14:00."
+
+[[card.shot]]
+value = "12h"
+shot = "SceneCalendar12hClose--12h"
+caption = "The agenda close up: 2:00p."
+
 [[card]]
 part = "The window"
 title = "Week starts"
 setting = "week_start"
+
+[[card.shot]]
+value = "monday"
+shot = "SceneCalendarWeek"
+
+[[card.shot]]
+value = "sunday"
+shot = "SceneCalendarSunday"
+caption = "The week and the sidebar's month start on Sunday."
 
 # The other settings by purpose (a key, or a prefix of keys).
 [[group]]
