@@ -1,0 +1,16 @@
+# The docs site's providers of the calendar (147): grouped by `type`, what
+# each reads and sends. Facts from crates/calendar-service/src/caldav.
+
+[[provider]]
+type = "Calendars"
+name = "Nextcloud"
+reads = "Your calendars (name, colour, owner, whether shared) and their events in the shown range"
+sends = "Events you add, change or delete (each checked against the server's version)"
+sign_in = "Browser sign-in (Login Flow v2); an app password is made for Spectra"
+
+[[provider]]
+type = "Calendars"
+name = "Other CalDAV servers"
+reads = "Your calendars (name, colour) and their events in the shown range; tasks (VTODO) are not shown"
+sends = "Events you add, change or delete"
+sign_in = "Address, user and password"
