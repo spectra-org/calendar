@@ -2,7 +2,8 @@
 showcase = "SceneCalendar"
 
 # The window's part: one picture per value of each visual setting (the
-# chips swap it), the others at their defaults.
+# chips swap it), the others at their defaults. `area`: the value's
+# footprint on its chip (how the window is laid out).
 [[card]]
 part = "The window"
 title = "Opens on"
@@ -12,23 +13,28 @@ setting = "window.view"
 [[card.shot]]
 value = "week"
 shot = "SceneCalendarWeek"
+area = "week"
 caption = "The week, the calendars in the sidebar."
 
 [[card.shot]]
 value = "day"
 shot = "SceneCalendarDay"
+area = "day"
 
 [[card.shot]]
 value = "month"
 shot = "SceneCalendarMonth"
+area = "month"
 
 [[card.shot]]
 value = "agenda"
 shot = "SceneCalendarAgenda"
+area = "agenda"
 
 [[card.shot]]
 value = "year"
 shot = "SceneCalendarYear"
+area = "year"
 
 [[card]]
 part = "The window"
@@ -38,11 +44,13 @@ setting = "window.sidebar"
 [[card.shot]]
 value = true
 shot = "SceneCalendarWeek"
+area = "nav-side"
 caption = "The month and your calendars beside the view."
 
 [[card.shot]]
 value = false
 shot = "SceneCalendarNoSidebar"
+area = "plain"
 caption = "The view takes the whole window; the menu button brings the sidebar back."
 
 [[card]]
