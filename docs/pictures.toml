@@ -31,11 +31,6 @@ value = "agenda"
 shot = "SceneCalendarAgenda"
 area = "agenda"
 
-[[card.shot]]
-value = "year"
-shot = "SceneCalendarYear"
-area = "year"
-
 [[card]]
 part = "The window"
 title = "Sidebar"

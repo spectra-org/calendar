@@ -67,7 +67,7 @@ let
     window = o.opt { type = d.WindowPlace; description = "How the window is placed: opened about 1760x1040 so Hyprland floats\nand centres it, left to Hyprland (tiled), or to the user's rules."; rust = "float"; };
   }; };
   d.WindowPlace = t.enum [ "float" "tile" "rules" ];
-  d.WindowView = t.enum [ "week" "day" "month" "agenda" "year" ];
+  d.WindowView = t.enum [ "week" "day" "month" "agenda" ];
 in
 {
   accounts = o.opt { type = (t.listOf d.Account); description = "Optional: accounts live in the app (its Accounts page or\n`spectra-calendar login`). One declared here is read-only in the\napp; with `password_file` / `password_command` it needs no sign-in."; rust = [ ]; };

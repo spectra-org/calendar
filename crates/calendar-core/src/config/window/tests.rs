@@ -27,25 +27,32 @@ fn defaults() {
 #[test]
 fn every_value_parses() {
     let c =
-        cfg("[window]\nwindow = \"tile\"\nclose = \"quit\"\nview = \"year\"\nsidebar = false\n")
+        cfg("[window]\nwindow = \"tile\"\nclose = \"quit\"\nview = \"agenda\"\nsidebar = false\n")
             .unwrap();
     assert_eq!(
         c.window,
         WindowConfig {
             window: WindowPlace::Tile,
             close: Close::Quit,
-            view: WindowView::Year,
+            view: WindowView::Agenda,
             sidebar: false,
         }
     );
     c.validate().unwrap();
-    for v in ["day", "week", "month", "agenda", "year"] {
+    for v in ["day", "week", "month", "agenda"] {
         let c = cfg(&format!("[window]\nview = \"{v}\"\n")).unwrap();
         assert_eq!(c.window.view.as_str(), v);
         assert_eq!(c.base_info(false).app.view, v);
     }
     let c = cfg("[window]\nwindow = \"rules\"\n").unwrap();
     assert_eq!(c.base_info(false).app.window, "rules");
+}
+
+#[test]
+fn the_dropped_year_view_opens_week() {
+    let c = cfg("[window]\nview = \"year\"\n").unwrap();
+    assert_eq!(c.window.view, WindowView::Week);
+    assert_eq!(c.base_info(false).app.view, "week");
 }
 
 #[test]

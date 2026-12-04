@@ -1,6 +1,6 @@
 # Spectra Calendar
 
-CalDAV calendars on the desktop: a calendar window (week, day, month, year, agenda) with event editing, and a background service that syncs. It works on its own or with the [Spectra shell](https://github.com/spectra-org/shell), which adds a desktop widget and your next events on the lock screen.
+CalDAV calendars on the desktop: a calendar window (week, day, month, agenda) with event editing, and a background service that syncs. It works on its own or with the [Spectra shell](https://github.com/spectra-org/shell), which adds a desktop widget and your next events on the lock screen.
 
 ![The calendar](https://spectra-org.github.io/shots/catppuccin-macchiato/SceneCalendar-filled.webp)
 

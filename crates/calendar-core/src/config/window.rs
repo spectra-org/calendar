@@ -15,10 +15,33 @@ str_enum!(
     /// Closing hides the window (the process stays) or ends the app.
     Close { Hide => "hide", Quit => "quit" } default Hide
 );
-str_enum!(
-    /// The view the window opens with the first time (then it remembers).
-    WindowView { Week => "week", Day => "day", Month => "month", Agenda => "agenda", Year => "year" } default Week
-);
+/// The view the window opens with the first time (then it remembers).
+#[derive(
+    Deserialize, serde::Serialize, schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, Default,
+)]
+pub enum WindowView {
+    /// The Year view was dropped (161); a config that still names it opens Week.
+    #[default]
+    #[serde(rename = "week", alias = "year")]
+    Week,
+    #[serde(rename = "day")]
+    Day,
+    #[serde(rename = "month")]
+    Month,
+    #[serde(rename = "agenda")]
+    Agenda,
+}
+
+impl WindowView {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Week => "week",
+            Self::Day => "day",
+            Self::Month => "month",
+            Self::Agenda => "agenda",
+        }
+    }
+}
 
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]

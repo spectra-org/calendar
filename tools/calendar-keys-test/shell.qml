@@ -46,7 +46,7 @@ ShellRoot {
         eq("w week", act("w"), ["view", "week"]);
         eq("m month", act("m"), ["view", "month"]);
         eq("a agenda", act("a"), ["view", "agenda"]);
-        eq("y year", act("y"), ["view", "year"]);
+        eq("y is no view (Year dropped)", act("y"), null);
         eq("n new", act("n"), ["new", null]);
         eq("/ search", act("/"), ["search", null]);
         eq("ctrl+f search", act("ctrl+f"), ["search", null]);

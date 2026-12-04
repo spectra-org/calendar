@@ -53,13 +53,6 @@ const keymap = [
     },
     {
         group: "views",
-        act: "view",
-        arg: "year",
-        keys: ["y"],
-        text: "Year"
-    },
-    {
-        group: "views",
         act: "sidebar",
         keys: ["ctrl+b"],
         text: "Sidebar on / off"

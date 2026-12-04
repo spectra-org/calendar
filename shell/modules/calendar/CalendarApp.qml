@@ -22,7 +22,7 @@ AppWindowState {
     description: "Toggle the calendar window"
     conf: Calendar.info.app ?? ({})
 
-    readonly property string view: ["day", "week", "month", "agenda", "year"].includes(conf.view) ? conf.view : "week"
+    readonly property string view: ["day", "week", "month", "agenda"].includes(conf.view) ? conf.view : "week"
     readonly property bool sidebar: conf.sidebar !== false
 
     IpcHandler {
