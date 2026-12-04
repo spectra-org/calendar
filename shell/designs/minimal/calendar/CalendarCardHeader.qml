@@ -7,159 +7,149 @@ import "../../../modules/calendar"
 import "../../../modules/calendar/calendar.js" as C
 import "../blocks"
 
-// The widget card's header: the month or week title, the "sharing" chip
-// while busy, (L) the view switch, Calendars, "+", ‹ ›, Today and the
-// browser button.
+// The widget card's header, one row of Look.control.sm controls: the title
+// (Agenda: the day; Week: the days shown; Month: the month), a chip while
+// something is wrong (sync failed, offline) or a screen is shared, ‹ › in
+// Week and Month, the view switch as three icons, and the ⋯ menu (Today,
+// Calendars, Add event, Open the window, Open in browser).
 //   card: the CalendarWidgetContent it belongs to
 Item {
     id: header
 
     required property var card
 
+    readonly property bool small: card.layout === "s" && !card.expanded
+    readonly property bool stepping: card.view === "week" || card.view === "month" || card.view === "days"
+    readonly property var sync: CalendarAccounts.syncStatus
+    readonly property bool trouble: !card.busy && (sync.kind === "error" || sync.kind === "offline")
+
+    function title(): string {
+        const c = header.card;
+        if (c.view === "week")
+            return CalendarFormat.dayRange(c.stripFirst, C.addDays(c.stripFirst, c.stripDays - 1));
+        if (c.view === "days")
+            return CalendarFormat.weekRange(c.weekFirst);
+        if (c.view === "month")
+            return CalendarFormat.monthName(c.shown) + (header.small ? "" : " " + CalendarFormat.year(c.shown));
+        return Qt.formatDate(C.toDate(c.shown), header.small ? "ddd d MMM" : "ddd d MMMM");
+    }
+
+    function openMore(anchor: Item): void {
+        const c = header.card;
+        const items = [];
+        if (c.shown !== Calendar.today && !c.busy)
+            items.push({
+                key: "today",
+                text: "Today",
+                icon: "today"
+            });
+        if (c.sheetMode && c.legend.length > 0)
+            items.push({
+                key: "cals",
+                text: "Calendars" + (c.shownCount < c.legend.length ? " " + c.shownCount + "/" + c.legend.length : ""),
+                icon: "layers"
+            });
+        if (c.canAdd)
+            items.push({
+                key: "add",
+                text: "Add event",
+                icon: "add"
+            });
+        items.push({
+            key: "window",
+            text: "Open calendar",
+            icon: "calendar_month"
+        });
+        if (!c.busy && CalendarAccounts.webUrl("") !== "")
+            items.push({
+                key: "web",
+                text: "Open in browser",
+                icon: "open_in_new"
+            });
+        c.openMenu(items, anchor, key => {
+            if (key === "today")
+                Calendar.goToday();
+            else if (key === "cals")
+                Calendar.toggleSheet(c.screenName);
+            else if (key === "add")
+                Calendar.toggleQuick(c.screenName);
+            else if (key === "window")
+                CalendarApp.open();
+            else if (key === "web")
+                CalendarAccounts.openWebFor("");
+        });
+    }
+
     height: Look.control.sm
 
-    Row {
-        id: titleRow
+    Label {
+        id: titleText
         anchors.verticalCenter: parent.verticalCenter
-        width: controls.x - Look.space.sm
-        spacing: Look.space.sm
-        clip: true
-
-        Label {
-            id: titleText
-            anchors.verticalCenter: parent.verticalCenter
-            role: "headline"
-            // S with the editing buttons and a count: the short month name.
-            text: header.card.view === "week" ? CalendarFormat.weekRange(header.card.weekFirst) : header.card.narrow && calsButton.visible ? Qt.formatDate(C.toDate(header.card.shown), "MMM") : CalendarFormat.monthName(header.card.view === "days" ? header.card.weekFirst : header.card.shown)
-        }
-        Label {
-            anchors.baseline: titleText.baseline
-            visible: (header.card.layout !== "s" || header.card.view === "week" || header.card.view === "days") && titleText.implicitWidth + implicitWidth + titleRow.spacing <= titleRow.width
-            role: "body"
-            tabular: true
-            color: Theme.outline
-            text: (header.card.view === "week" || header.card.view === "days") ? "week " + C.isoWeek(header.card.weekFirst) : CalendarFormat.year(header.card.shown)
-        }
+        width: Math.min(implicitWidth, controls.x - Look.space.sm)
+        role: "headline"
+        elide: Text.ElideRight
+        text: header.title()
     }
 
     Row {
         id: controls
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Look.space.sm
+        spacing: Look.space.xs
 
-        // Busy: sharing.
-        Rectangle {
+        Chip {
             visible: header.card.busy && header.card.shareChip
             anchors.verticalCenter: parent.verticalCenter
-            width: shareRow.implicitWidth + 2 * Look.space.md
-            height: Look.control.sm - Look.space.sm
-            radius: height / 2
-            color: Qt.alpha(Theme.error, CalendarLook.tint)
-
-            Row {
-                id: shareRow
-                anchors.centerIn: parent
-                spacing: Look.space.xs
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "screen_share"
-                    size: Look.icon.sm
-                    color: Theme.error
-                }
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    role: "caption"
-                    color: Theme.error
-                    text: "sharing"
-                }
-            }
+            height: Look.control.sm - Look.space.xs
+            kind: "surface"
+            icon: "screen_share"
+            text: header.small ? "" : "sharing"
         }
-        Segmented {
-            visible: header.card.large
+        Chip {
+            visible: header.trouble
             anchors.verticalCenter: parent.verticalCenter
-            width: CalendarLook.switchWidth
-            equal: true
-            interactive: true
+            height: Look.control.sm - Look.space.xs
+            kind: "surface"
+            icon: CalendarFormat.syncIcon(header.sync)
+            text: header.small ? "" : (header.sync.kind === "offline" ? "offline" : "not synced")
+        }
+        IconButton {
+            visible: header.stepping
+            anchors.verticalCenter: parent.verticalCenter
+            kind: "plain"
+            icon: "chevron_left"
+            size: "sm"
+            accessibleName: "Back"
+            onClicked: Calendar.step(header.card.view, -1, header.card.stripDays)
+        }
+        IconButton {
+            visible: header.stepping
+            anchors.verticalCenter: parent.verticalCenter
+            kind: "plain"
+            icon: "chevron_right"
+            size: "sm"
+            accessibleName: "Forward"
+            onClicked: Calendar.step(header.card.view, 1, header.card.stripDays)
+        }
+        Item {
+            visible: header.stepping
+            width: Look.space.xs
+            height: 1
+        }
+        CalendarIconSwitch {
+            anchors.verticalCenter: parent.verticalCenter
             options: header.card.views
             current: header.card.views.findIndex(v => v.key === header.card.view)
             onPicked: i => Calendar.pickView(header.card.views[i].key, header.card.expanded)
         }
-        // The calendars sheet. "Calendars" at L,
-        // the shown count while some are hidden ("3/4"),
-        // else the icon alone.
-        Button {
-            id: calsButton
-            readonly property string count: header.card.shownCount < header.card.legend.length ? header.card.shownCount + "/" + header.card.legend.length : ""
-            visible: header.card.sheetMode && header.card.legend.length > 0 && (header.card.large || count !== "")
-            anchors.verticalCenter: parent.verticalCenter
-            kind: header.card.sheetOpen ? "filled" : "tonal"
-            size: "sm"
-            icon: "layers"
-            text: header.card.large ? "Calendars" + (count !== "" ? " " + count : "") : count
-            onClicked: Calendar.toggleSheet(header.card.screenName)
-        }
         IconButton {
-            visible: header.card.sheetMode && header.card.legend.length > 0 && !calsButton.visible
+            id: more
             anchors.verticalCenter: parent.verticalCenter
-            kind: header.card.sheetOpen ? "filled" : "tonal"
-            icon: "layers"
+            kind: header.card.sheetOpen || header.card.quickOpen ? "tonal" : "plain"
+            icon: "more_vert"
             size: "sm"
-            accessibleName: "Calendars"
-            onClicked: Calendar.toggleSheet(header.card.screenName)
-        }
-        // Quick add.
-        IconButton {
-            visible: header.card.canAdd
-            anchors.verticalCenter: parent.verticalCenter
-            kind: header.card.quickOpen ? "filled" : "tonal"
-            icon: "add"
-            size: "sm"
-            accessibleName: "Add an event"
-            onClicked: Calendar.toggleQuick(header.card.screenName)
-        }
-        IconButton {
-            anchors.verticalCenter: parent.verticalCenter
-            icon: "chevron_left"
-            size: "sm"
-            accessibleName: "Back"
-            onClicked: Calendar.step(header.card.view, -1)
-        }
-        IconButton {
-            anchors.verticalCenter: parent.verticalCenter
-            icon: "chevron_right"
-            size: "sm"
-            accessibleName: "Forward"
-            onClicked: Calendar.step(header.card.view, 1)
-        }
-        Button {
-            visible: !header.card.busy && !header.card.narrow
-            anchors.verticalCenter: parent.verticalCenter
-            kind: "tonal"
-            size: "sm"
-            icon: "today"
-            text: "Today"
-            onClicked: Calendar.goToday()
-        }
-        // S with the editing buttons: Today as an icon.
-        IconButton {
-            visible: !header.card.busy && header.card.narrow
-            anchors.verticalCenter: parent.verticalCenter
-            icon: "today"
-            size: "sm"
-            accessibleName: "Today"
-            onClicked: Calendar.goToday()
-        }
-        // Open in browser: the first account's web calendar. Not while
-        // sharing.
-        IconButton {
-            visible: !header.card.busy && !header.card.narrow && CalendarAccounts.webUrl("") !== ""
-            anchors.verticalCenter: parent.verticalCenter
-            icon: "open_in_new"
-            size: "sm"
-            accessibleName: "Open in browser"
-            onClicked: CalendarAccounts.openWebFor("")
+            accessibleName: "More"
+            onClicked: header.openMore(more)
         }
     }
 }

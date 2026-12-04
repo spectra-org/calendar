@@ -9,12 +9,14 @@ import "../../../../modules/calendar/keys.js" as K
 import "../../blocks"
 import ".."
 
-// The calendar window's content: the sidebar (folds with
-// the header's menu button, Ctrl+B), the header (‹ › Today, title, search,
-// the views) over the view (Day, Week, Month, Agenda, Year, or the search
-// results), and the side pane: the selected event's details (CalendarPopover
-// laid in the pane) or the editor (CalendarEditor; New event, n, a drag on
-// Week or Day, Edit, e). Menus and the date picker over everything
+// The calendar window's content (CA1): three cards on the window, the
+// sidebar (Ctrl+B), the main card (CalendarHeader over the view: Day,
+// Week, Month, Agenda or the search results, CalendarWindowViews) and the
+// details card (CalendarDetails: the selected event or the editor; New
+// event, n, a drag on Week or Day, Edit, e); the sidebar stays while the
+// details are open. Under CalendarLook.narrow the sidebar is a drawer
+// behind the header's menu button and the details a sheet over the side of
+// the grid away from the event. Menus and the date picker over everything
 // (CalendarOverlay), the undo snackbar at the foot, the cheat sheet on `?`.
 // Keys from modules/calendar/keys.js; Esc closes the menu, the sheet, the
 // editor, the search, the selection, then nothing (never the window).
@@ -32,7 +34,14 @@ FocusScope {
     // also while there is no account at all: Add account first.
     readonly property bool accounts: CalendarDesk.page === "accounts" || Calendar.noAccounts
     readonly property bool paneOpen: (selected !== null || editing !== null) && !hidden && !accounts
-    readonly property bool sidebarShown: CalendarDesk.sidebar && (!paneOpen || width >= CalendarLook.roomy)
+    readonly property bool narrow: width < CalendarLook.narrow
+    readonly property bool sidebarShown: CalendarDesk.sidebar && !narrow
+    // Narrow: the sidebar drawer is open.
+    property bool drawer: false
+    onNarrowChanged: drawer = false
+    // Narrow: the details sheet goes to the side away from the event: the
+    // left in Week and Month when it is in the second half of the week.
+    readonly property bool sheetLeft: selected !== null && (CalendarDesk.view === "week" || CalendarDesk.view === "month") && CalendarDesk.query === "" && (C.weekday(selected.d0) - Calendar.weekStart + 7) % 7 >= 4
     property bool sheetOpen: false
 
     // The forms' and the sidebar's menus and date picker.
@@ -43,7 +52,7 @@ FocusScope {
         overlay.openDate(day, anchor, cb);
     }
 
-    function select(ev: var): void {
+    function select(ev: var, item: Item): void {
         if (ev)
             Calendar.openPopover(ev, screen);
     }
@@ -66,7 +75,7 @@ FocusScope {
         if (list.length === 0)
             return;
         const i = selected ? list.findIndex(e => e.id === selected.id) : -1;
-        select(list[Math.max(0, Math.min(list.length - 1, i < 0 ? (n > 0 ? 0 : list.length - 1) : i + n))]);
+        select(list[Math.max(0, Math.min(list.length - 1, i < 0 ? (n > 0 ? 0 : list.length - 1) : i + n))], null);
     }
 
     function run(act: string, arg: var): void {
@@ -118,6 +127,8 @@ FocusScope {
             overlay.close();
         else if (sheetOpen)
             sheetOpen = false;
+        else if (drawer)
+            drawer = false;
         else if (accounts)
             CalendarDesk.page = "";
         else if (editing !== null)
@@ -139,7 +150,7 @@ FocusScope {
             return;
         }
         if (c === "ctrl+enter" && editing !== null) {
-            editorLoader.item?.save();
+            (narrow ? sheet : pane).save();
             e.accepted = true;
             return;
         }
@@ -170,6 +181,9 @@ FocusScope {
             Qt.callLater(() => root.forceActiveFocus());
     }
 
+    // Three cards on the window: the sidebar, the main card (header and
+    // view), the details; narrow: the sidebar a drawer over the main card,
+    // the details a sheet on the side of the grid away from the event.
     Row {
         id: body
         x: Look.space.md
@@ -178,22 +192,23 @@ FocusScope {
         height: parent.height - 2 * Look.space.md
         spacing: Look.space.md
 
-        CalendarSidebar {
-            id: sidebar
-            visible: root.sidebarShown
+        Item {
+            visible: root.sidebarShown && !root.narrow
+            width: CalendarLook.sidebar
             height: body.height
-            host: root
-            busy: root.busy || root.hidden
         }
 
-        Item {
+        Surface {
             id: main
-            width: body.width - (sidebar.visible ? sidebar.width + body.spacing : 0) - (pane.visible ? pane.width + body.spacing : 0)
+            width: body.width - (root.sidebarShown && !root.narrow ? CalendarLook.sidebar + body.spacing : 0) - (root.paneOpen && !root.narrow ? CalendarLook.pane + body.spacing : 0)
             height: body.height
+            radius: Look.radiusLarge
+            color: Theme.surface
 
             // The accounts page; hidden while a screen is shared.
             Loader {
                 anchors.fill: parent
+                anchors.margins: Look.space.md
                 active: root.accounts
                 sourceComponent: (root.busy || root.hidden) ? sharingNote : accountsPage
             }
@@ -215,144 +230,75 @@ FocusScope {
             CalendarHeader {
                 id: header
                 visible: !root.accounts
-                width: parent.width
-                compact: root.paneOpen
+                x: Look.space.md
+                y: Look.space.md
+                width: parent.width - 2 * Look.space.md
+                narrow: root.narrow
                 busy: root.busy || root.hidden
+                host: root
                 onDone: root.forceActiveFocus()
+                onMenuClicked: root.drawer = !root.drawer
             }
 
-            Item {
+            CalendarWindowViews {
                 id: view
                 visible: !root.accounts
+                host: root
+                x: Look.space.md
                 anchors.top: header.bottom
                 anchors.topMargin: Look.space.md
-                width: parent.width
-                height: parent.height - header.height - Look.space.md
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Look.space.md
+                width: parent.width - 2 * Look.space.md
                 clip: true
-
-                readonly property string current: root.hidden ? "hidden" : CalendarDesk.query !== "" ? "search" : CalendarDesk.view
-
-                Loader {
-                    anchors.fill: parent
-                    active: view.current === "week" || view.current === "day"
-                    sourceComponent: CalendarWeek {
-                        shown: CalendarDesk.shown
-                        days: view.current === "day" ? 1 : 7
-                        hourHeight: CalendarLook.windowHour
-                        busy: root.busy
-                        ringedId: root.selected?.id ?? ""
-                        canCreate: Calendar.canAdd && !root.busy
-                        ghost: root.editing && root.editing.ev === null ? root.editing.draft : null
-                        onEventClicked: (ev, item) => root.select(ev)
-                        onCreateRequested: (day, sm, em, item) => Calendar.openEditor(root.screen, C.newDraft(day, sm, em, Calendar.target), null)
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: view.current === "month"
-                    sourceComponent: CalendarMonth {
-                        shown: CalendarDesk.shown
-                        selected: CalendarDesk.shown
-                        showSelection: CalendarDesk.anchor !== ""
-                        marks: "bars"
-                        busy: root.busy
-                        onDayClicked: day => CalendarDesk.openDay(day, "day")
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: view.current === "agenda"
-                    sourceComponent: CalendarAgenda {
-                        from: CalendarDesk.shown
-                        busy: root.busy
-                        ringedId: root.selected?.id ?? ""
-                        onEventClicked: (ev, item) => root.select(ev)
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: view.current === "year"
-                    sourceComponent: CalendarYear {
-                        shown: CalendarDesk.shown
-                        busy: root.busy
-                        onDayClicked: day => CalendarDesk.openDay(day, "day")
-                        onMonthClicked: day => CalendarDesk.openDay(day, "month")
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: view.current === "search"
-                    sourceComponent: CalendarSearchView {
-                        ringedId: root.selected?.id ?? ""
-                        onEventClicked: (ev, item) => root.select(ev)
-                    }
-                }
-                Column {
-                    visible: view.current === "hidden"
-                    anchors.centerIn: parent
-                    spacing: Look.space.sm
-
-                    Icon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        name: "visibility_off"
-                        size: Look.icon.xl
-                        color: Theme.outline
-                    }
-                    Label {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        role: "title"
-                        text: "Calendar hidden while sharing"
-                    }
-                    Label {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        role: "bodySmall"
-                        color: Theme.outline
-                        text: "It comes back when the screen share ends."
-                    }
-                }
             }
         }
 
-        // The details or the editor.
-        Item {
+        CalendarDetails {
             id: pane
-            visible: root.paneOpen
+            visible: root.paneOpen && !root.narrow
             width: CalendarLook.pane
             height: body.height
-
-            Surface {
-                visible: root.editing === null
-                anchors.fill: parent
-                radius: Look.radiusInside(Look.radiusLarge)
-                level: "high"
-                bordered: false
-
-                CalendarPopover {
-                    width: parent.width
-                    ev: root.selected
-                    busy: root.busy
-                    host: root
-                    floating: false
-                    level: "high"
-                    onClosed: Calendar.closePopover()
-                }
-            }
-            Loader {
-                id: editorLoader
-                anchors.fill: parent
-                active: root.editing !== null
-                onLoaded: Qt.callLater(() => item?.focusForm())
-
-                sourceComponent: CalendarEditor {
-                    ev: root.editing?.ev ?? null
-                    draft: root.editing?.draft ?? null
-                    host: root
-                    level: "high"
-                    radius: Look.radiusInside(Look.radiusLarge)
-                    onClosed: Calendar.editor = null
-                }
-            }
+            host: root
         }
+    }
+
+    // Narrow: the sidebar as a drawer over the main card.
+    MouseArea {
+        anchors.fill: parent
+        visible: root.narrow && root.drawer
+        onClicked: root.drawer = false
+
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.scrim
+            opacity: 0.4
+        }
+    }
+    CalendarSidebar {
+        id: sidebar
+        visible: root.sidebarShown || (root.narrow && root.drawer)
+        x: Look.space.md
+        y: Look.space.md
+        height: body.height
+        host: root
+        busy: root.busy || root.hidden
+        floating: root.narrow
+        z: 1
+    }
+
+    // Narrow: the details as a sheet over the side of the grid away from
+    // the event.
+    CalendarDetails {
+        id: sheet
+        visible: root.paneOpen && root.narrow
+        x: root.sheetLeft ? main.x + body.x + Look.space.md : main.x + body.x + main.width - width - Look.space.md
+        y: body.y + header.y + header.height + Look.space.md
+        width: Math.min(CalendarLook.pane, main.width / 2)
+        height: implicitHeight > 0 ? Math.min(implicitHeight, body.height - y) : body.height - y
+        host: root
+        floating: true
+        z: 2
     }
 
     CalendarUndoSnack {

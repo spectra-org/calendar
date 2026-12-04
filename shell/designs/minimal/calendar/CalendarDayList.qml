@@ -8,8 +8,10 @@ import "../blocks"
 
 // The events of one day: the list beside the month, and under the
 // week strip. All-day first, then by time; on today the red now line
-// sits before the next event and what is over fades (or, `foldPast`, folds
-// into "3 earlier", a click unfolds). Scrolls when it does not fit.
+// sits before the next event and what is over fades (or, `foldPast`, folds:
+// "3 done" in the header, or a "3 earlier" row without one; a click
+// unfolds). Scrolls when it does not fit, ending in a fade while there is
+// more (CalendarListEnd).
 //   day:        "YYYY-MM-DD"
 //   look, busy: as CalendarEventRow
 //   header:     the day's title and count above the list
@@ -17,6 +19,7 @@ import "../blocks"
 //   foldPast, showNext: see above; showNext marks the next one "in 20 min"
 //   ringedId:   the event whose popover is open
 //   shareMark:  as CalendarEventRow
+//   fade:       the card colour (the end's fade)
 //   eventClicked(ev, item): a row was clicked
 Item {
     id: list
@@ -30,6 +33,7 @@ Item {
     property bool showNext: false
     property string ringedId: ""
     property string shareMark: CalendarShares.sharedMark
+    property color fade: Look.surfaceColor("normal")
 
     signal eventClicked(var ev, Item item)
 
@@ -51,10 +55,11 @@ Item {
         let timed = evs.filter(e => !e.all_day);
         const past = isToday ? timed.filter(e => Calendar.isPast(e)) : [];
         if (foldPast && !unfolded && past.length > 0) {
-            out.push({
-                kind: "earlier",
-                n: past.length
-            });
+            if (!header)
+                out.push({
+                    kind: "earlier",
+                    n: past.length
+                });
             timed = timed.filter(e => !past.includes(e));
         }
         let nowPlaced = !isToday;
@@ -79,28 +84,41 @@ Item {
     // The share marks line up in a column once one row is shared.
     readonly property bool anyShared: !busy && shareMark !== "off" && evs.some(e => CalendarShares.eventShared(e) !== null)
 
-    Row {
+    // The day and its count; folded: "3 done · 3 left" (a click unfolds).
+    Item {
         id: head
         visible: list.header
         width: parent.width
-        height: list.header ? implicitHeight : 0
-        spacing: Look.space.sm
+        height: list.header ? countLabel.implicitHeight + Look.space.xs : 0
 
         Label {
             anchors.baseline: countLabel.baseline
-            role: "title"
+            width: parent.width - countLabel.implicitWidth - Look.space.sm
+            role: "label"
+            elide: Text.ElideRight
             text: CalendarFormat.dayTitle(list.day)
         }
         Label {
             id: countLabel
+            readonly property int done: list.isToday ? list.evs.filter(e => !e.all_day && Calendar.isPast(e)).length : 0
+            anchors.right: parent.right
             role: "caption"
             color: Theme.outline
             text: {
                 const n = list.evs.length;
-                const s = n === 0 ? "no events" : n + (n === 1 ? " event" : " events");
-                if (!list.countLeft || !list.isToday || n === 0)
-                    return s;
-                return s + " · " + Calendar.todayLeft.length + " left";
+                if (n === 0)
+                    return "no events";
+                if (list.foldPast && done > 0)
+                    return done + " done · " + Calendar.todayLeft.length + " left";
+                const s = n + (n === 1 ? " event" : " events");
+                return list.countLeft && list.isToday ? s + " · " + Calendar.todayLeft.length + " left" : s;
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: list.foldPast && countLabel.done > 0
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: list.unfolded = !list.unfolded
             }
         }
     }
@@ -212,5 +230,10 @@ Item {
                 }
             }
         }
+    }
+
+    CalendarListEnd {
+        flick: flick
+        fade: list.fade
     }
 }

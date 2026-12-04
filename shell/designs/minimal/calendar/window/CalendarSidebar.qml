@@ -13,7 +13,8 @@ import ".."
 // click shows that day in the current view), then the calendars per
 // account (CalendarSheetGroup: sync state, a switch per calendar, a
 // right-click for Only this / Show all / Open in browser), Accounts (the
-// accounts page) and Sync now at the foot. While a screen is shared:
+// accounts page) and, while sync fails, its state and Sync now at the
+// foot. While a screen is shared:
 // no calendars, no New event.
 //   host:  the window content (openMenu)
 //   busy:  a privacy is in force
@@ -36,10 +37,12 @@ Surface {
         return out;
     }
 
+    readonly property var sync: CalendarAccounts.syncStatus
+    readonly property bool trouble: sync.kind === "error" || sync.kind === "offline"
+
     width: CalendarLook.sidebar
-    radius: Look.radiusInside(Look.radiusLarge)
-    level: "high"
-    bordered: false
+    radius: Look.radiusLarge
+    color: Theme.surface
 
     Column {
         id: top
@@ -217,14 +220,16 @@ Surface {
         }
     }
 
-    // The foot: the sync state, Sync now.
+    // The foot while sync fails: the state, Sync now (else nothing;
+    // Ctrl+R syncs).
     Item {
         id: foot
+        visible: side.trouble && !side.busy
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Look.space.sm
+        anchors.bottomMargin: visible ? Look.space.sm : 0
         x: Look.space.md
         width: parent.width - 2 * Look.space.md
-        height: Look.control.md
+        height: visible ? Look.control.md : 0
 
         Row {
             x: Look.space.sm

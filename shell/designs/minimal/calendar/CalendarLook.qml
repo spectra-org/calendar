@@ -10,7 +10,7 @@ Singleton {
     // The card per size (S agenda, M month, L month + day list;
     // [calendar.widget] height overrides the height), the expanded card (at most this
     // big and this share of the usable area), the L month column's share of the
-    // width (bold: wider), the L view switch's width, a month day's number circle,
+    // width (bold: wider), a month day's number circle,
     // the dots under it (and a multi-day span line), a bold bar's height, a list row
     // (agenda rows are Look.control.sm), a week hour's height and the time axis, a week
     // block's corners, the days strip's number, the time column of a row, the
@@ -37,7 +37,6 @@ Singleton {
         })
     readonly property real monthShare: 0.58
     readonly property real monthShareBold: 0.64
-    readonly property int switchWidth: 300
     readonly property int dayNumber: 26
     readonly property int dot: 5
     readonly property int span: Look.space.xs
@@ -49,8 +48,10 @@ Singleton {
     readonly property int stripNumber: 30
     readonly property int timeWidth: 40
     readonly property int popoverWidth: 322
-    readonly property real past: 0.45
-    readonly property real tint: 0.18
+    readonly property real past: 0.5
+    readonly property real tint: 0.22
+    // An event block's colour edge (week, all-day, month bars, list rows).
+    readonly property int edge: 3
     readonly property int lockTitle: 200
     readonly property int lockBox: 220
     readonly property int chip: 24
@@ -63,6 +64,15 @@ Singleton {
     readonly property int weekTitleMin: 40
     // The narrowest week block that shows a shared calendar's mark.
     readonly property int weekShareMin: 80
+    // The widget's week: a day column's width (as many days as fit), the hours
+    // that fit the height (08-22; the rest scrolls) and a narrow axis (S).
+    readonly property int weekDay: 110
+    readonly property int fitFrom: 8
+    readonly property int fitTo: 22
+    readonly property int axisNarrow: 28
+    // The end of a scrolling list: the fade into the card, the scroll thumb.
+    readonly property int fade: 48
+    readonly property int thumb: 3
     // Editing and the calendars sheet: the sheet's width at L (S, M: the card's
     // width), the popover's width while it is a form, a time field, the date
     // picker, the editor's notes box, the snap of a drag on the week (minutes) and
@@ -76,8 +86,8 @@ Singleton {
     readonly property int parseDelay: 250
 
     // The window: the float size (as the music window), the most of a monitor it
-    // takes, the smallest size, the sidebar and the side pane, an hour in Week
-    // and Day, the search field.
+    // takes, the smallest size, the sidebar and the details card, the search
+    // field.
     readonly property var floatSize: ({
             w: 1760,
             h: 1040
@@ -87,11 +97,22 @@ Singleton {
             w: 720,
             h: 520
         })
-    readonly property int sidebar: 280
-    readonly property int pane: 400
-    // Narrower windows hide the sidebar while the pane is open.
-    readonly property int roomy: 1600
-    readonly property int windowHour: 54
+    readonly property int sidebar: 260
+    readonly property int pane: 320
+    // Narrower windows (the window's width): the sidebar folds behind the menu
+    // button, the view switch becomes a menu, the details float as a sheet.
+    readonly property int narrow: 1100
+    // Agenda: the list's column, the side part (the week, free time) only from
+    // this main card width; Day: the time grid's column, its side from this
+    // width (narrower: a strip of chips).
+    readonly property int agendaColumn: 520
+    readonly property int agendaSide: 1000
+    readonly property int dayColumn: 560
+    readonly property int daySide: 900
+    // Month (AM1): a line's height in a cell, the times dropped under this
+    // cell width.
+    readonly property int monthLine: 18
+    readonly property int monthTimeMin: 140
     readonly property int search: 300
     // The mini month's row height.
     readonly property int miniRow: 32
@@ -100,13 +121,6 @@ Singleton {
     readonly property int accountKey: 96
     readonly property int accountsNarrow: 600
 
-    // Past calendar events: dimmed by opacity on a dark scheme; on a light one
-    // opacity washes the text out, so the fill is mixed toward the surface instead
-    // and the text stays solid.
-    function pastFill(c: color): color {
-        return Theme.dark ? c : Qt.tint(c, Qt.alpha(Theme.surface, 1 - past));
-    }
-    readonly property real pastOpacity: Theme.dark ? past : 1
     // Text in a calendar's colour on its own tint (month bars, bold rows): as is on
     // a dark scheme; on a light one pastel calendar colours vanish on their tint, so
     // the text is mixed toward the scheme's text colour, keeping the hue.

@@ -5,14 +5,15 @@ import "../../../core"
 import ".."
 import "../../../modules/calendar"
 import "../../../modules/calendar/calendar.js" as C
+import "../../../modules/calendar/layout.js" as L
 import "../blocks"
 
-// Calendar widget card: a header (month or week, ‹ ›, Today), the view
-// switch (Month | Week | Agenda at every size; at L in the header; Days only
-// by config), the view, and a footer: the legend (a chip per calendar that
-// shows or hides it) and the sync state. Editing: the Calendars button
-// drops the sheet (the footer is then the sync line alone), "+" opens the
-// quick-add line, the popover edits and deletes, a drag on the week
+// Calendar widget card: one header row (the title, ‹ › in Week and Month,
+// the view switch as icons: Agenda | Week | Month at every size, Days only
+// by config; the ⋯ menu), then the view; with `toggles = "chips"` a footer
+// legend (a chip per calendar that shows or hides it). Sync trouble is a
+// chip in the header, nothing while all is well. Editing: the menu's
+// Calendars drops the sheet, Add event opens the quick-add line, the popover edits and deletes, a drag on the week
 // creates, "More options" opens the editor sheet over the card; Undo after
 // a delete. Menus and the date picker are drawn inside the card.
 // Layouts: S (the agenda), M (the month; "split": the compact month with
@@ -80,6 +81,8 @@ Surface {
     property string popMode: Calendar.popMode
     property string popStatus: "idle"
     property var undoItem: CalendarWrites.undoItem
+    // Gallery: the agenda opens scrolled to its end.
+    property bool agendaEnd: false
     // Gallery: the quick-add line's text and its reading.
     property string quickText: ""
     property var quickParsed: null
@@ -88,9 +91,10 @@ Surface {
     property bool canAdd: Calendar.canAdd && !busy && !hiddenCard
     readonly property bool sheetMode: toggles === "sheet" && !busy
     readonly property int shownCount: legend.filter(c => c.shown).length
-    // S with the sheet or add buttons: Today as an icon, no browser button
-    // (the popover and the sheet's menu have it).
-    readonly property bool narrow: layout === "s" && !expanded && (canAdd || sheetMode)
+    // Week: as many days as fit at CalendarLook.weekDay (seven: the week),
+    // from the day before (four or more) or from the shown day.
+    readonly property int stripDays: L.fitDays(contentWidth - 2 * Look.padding - (layout === "s" && !expanded ? CalendarLook.axisNarrow : CalendarLook.axis), CalendarLook.weekDay)
+    readonly property string stripFirst: stripDays >= 7 ? weekFirst : L.stripStart(shown, stripDays)
 
     signal expandRequested
     signal dismissed
@@ -281,27 +285,12 @@ Surface {
                     }
                 }
 
-                // S, M: the switch under the header.
-                Segmented {
-                    id: switcher
-                    visible: !card.large
-                    anchors.top: quickBox.bottom
-                    anchors.topMargin: visible ? Look.spacing : 0
-                    width: parent.width
-                    height: visible ? Look.control.md : 0
-                    equal: true
-                    interactive: true
-                    options: card.views
-                    current: card.views.findIndex(v => v.key === card.view)
-                    onPicked: i => Calendar.pickView(card.views[i].key, card.expanded)
-                }
-
                 // What is next today.
                 CalendarTodayLine {
                     id: todayLine
                     card: card
                     visible: card.look === "balanced"
-                    anchors.top: switcher.bottom
+                    anchors.top: quickBox.bottom
                     anchors.topMargin: visible ? Look.spacing : 0
                     width: parent.width
                     height: visible ? implicitHeight : 0
@@ -314,23 +303,24 @@ Surface {
                     anchors.top: todayLine.bottom
                     anchors.topMargin: Look.spacing
                     anchors.bottom: footer.top
-                    anchors.bottomMargin: Look.spacing
+                    anchors.bottomMargin: footer.visible ? Look.spacing : 0
                     width: parent.width
                 }
 
-                // Footer: the legend and the sync state; with the sheet the sync
-                // line alone.
+                // Footer: the legend chips (toggles = "chips" only).
                 CalendarLegend {
                     id: footer
+                    visible: card.toggles === "chips"
                     anchors.bottom: parent.bottom
                     width: parent.width
-                    legend: card.toggles === "sheet" ? [] : card.legend
+                    height: visible ? implicitHeight : 0
+                    legend: card.legend
                     busy: card.busy
                     shareMark: card.shareMark
                 }
 
-                // The calendars sheet over the view (under the switch;
-                // at L under the header, at the right).
+                // The calendars sheet over the view (under the header; at L
+                // at the right).
                 MouseArea {
                     anchors.fill: parent
                     visible: card.sheetOpen
@@ -348,7 +338,7 @@ Surface {
                 }
                 Loader {
                     id: sheetLoader
-                    readonly property real topY: (card.large ? header.y + header.height : switcher.y + switcher.height) + Look.spacing
+                    readonly property real topY: header.y + header.height + Look.spacing
                     active: card.sheetOpen && card.sheetMode
                     x: card.large ? parent.width - width : 0
                     y: topY

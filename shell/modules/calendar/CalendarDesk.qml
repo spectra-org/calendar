@@ -8,7 +8,7 @@ import "calendar.js" as C
 import "../../core"
 
 // The calendar window's navigation. Data only. The view (Day, Week,
-// Month, Agenda, Year; the first time `[calendar.window] view`, then the
+// Month, Agenda; the first time `[calendar.window] view`, then the
 // last one, kept with the sidebar's state in calendar/window-view.json in
 // the state dir), the day shown, the search and its results. While the
 // window lives it sets Calendar.windowRange: the view's days and the
@@ -54,14 +54,6 @@ Singleton {
                 from: day,
                 to: C.addDays(day, agendaDays)
             };
-        case "year":
-            {
-                const y = day.slice(0, 4);
-                return {
-                    from: y + "-01-01",
-                    to: (Number(y) + 1) + "-01-01"
-                };
-            }
         default:
             {
                 const f = C.weekOf(day, Calendar.weekStart);
@@ -79,31 +71,42 @@ Singleton {
         value: root.active ? root.range : null
     }
 
-    // The title: "November 2026", "2026", "Monday 23 November".
-    readonly property string title: {
-        const d = C.toDate(shown);
-        if (view === "year")
-            return String(d.getFullYear());
-        if (view === "day")
-            return d.toLocaleDateString(Qt.locale("en_GB"), "dddd d MMMM");
-        return d.toLocaleDateString(Qt.locale("en_GB"), "MMMM yyyy");
+    function fmt(day: string, f: string): string {
+        return C.toDate(day).toLocaleDateString(Qt.locale("en_GB"), f);
     }
-    // Beside it: "Week 48 · 23 – 29 Nov", "today", "from today".
-    readonly property string subtitle: {
+    // The title: "November 2026", "Friday 20 November", "From today".
+    readonly property string title: {
+        if (view === "day")
+            return fmt(shown, "dddd d MMMM");
+        if (view === "agenda")
+            return shown === Calendar.today ? "From today" : "From " + fmt(shown, "d MMM");
+        return fmt(shown, "MMMM yyyy");
+    }
+    // The narrow window's title: "16 – 22 Nov", "Nov 2026", "Fri 20 Nov".
+    readonly property string shortTitle: {
         if (view === "week") {
             const f = C.weekOf(shown, Calendar.weekStart), l = C.addDays(f, 6);
-            const a = C.toDate(f), b = C.toDate(l);
-            return "Week " + C.isoWeek(f) + " · " + a.getDate() + " – " + b.getDate() + " " + b.toLocaleDateString(Qt.locale("en_GB"), "MMM");
+            return (f.slice(0, 7) === l.slice(0, 7) ? String(C.toDate(f).getDate()) : fmt(f, "d MMM")) + " – " + fmt(l, "d MMM");
         }
+        if (view === "day")
+            return fmt(shown, "ddd d MMM");
+        if (view === "agenda")
+            return title;
+        return fmt(shown, "MMM yyyy");
+    }
+    // Beside the title: "week 48", "today", "20 Nov – 19 Dec".
+    readonly property string subtitle: {
+        if (view === "week")
+            return "week " + C.isoWeek(C.weekOf(shown, Calendar.weekStart));
         if (view === "day")
             return shown === Calendar.today ? "today" : "";
         if (view === "agenda")
-            return shown === Calendar.today ? "from today" : "from " + C.toDate(shown).toLocaleDateString(Qt.locale("en_GB"), "d MMM");
+            return fmt(shown, "d MMM") + " – " + fmt(C.addDays(shown, agendaDays - 1), "d MMM");
         return "";
     }
 
     function setView(v: string): void {
-        if (!["day", "week", "month", "agenda", "year"].includes(v))
+        if (!["day", "week", "month", "agenda"].includes(v))
             return;
         view = v;
         save();
@@ -112,7 +115,7 @@ Singleton {
         sidebar = !sidebar;
         save();
     }
-    // ‹ ›: a day, week, month, the agenda's span or a year.
+    // ‹ ›: a day, week, month or the agenda's span.
     function step(n: int): void {
         switch (view) {
         case "day":
@@ -123,9 +126,6 @@ Singleton {
             break;
         case "agenda":
             anchor = C.addDays(shown, n * 7);
-            break;
-        case "year":
-            anchor = C.addMonths(shown, 12 * n);
             break;
         default:
             anchor = C.addDays(shown, 7 * n);
@@ -139,7 +139,7 @@ Singleton {
     function goTo(day: string): void {
         anchor = day === Calendar.today ? "" : day;
     }
-    // A day picked (mini month, month or year): that day in `v` ("" = the
+    // A day picked (mini month or month): that day in `v` ("" = the
     // current view).
     function openDay(day: string, v: string): void {
         goTo(day);
@@ -218,7 +218,7 @@ Singleton {
             return;
         try {
             const j = JSON.parse(t);
-            if (["day", "week", "month", "agenda", "year"].includes(j.view))
+            if (["day", "week", "month", "agenda"].includes(j.view))
                 view = j.view;
             if (typeof j.sidebar === "boolean")
                 sidebar = j.sidebar;

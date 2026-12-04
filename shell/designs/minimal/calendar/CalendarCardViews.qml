@@ -8,7 +8,8 @@ import "../blocks"
 
 // The card's view: the month (at L and expanded with the day list beside
 // it; S and M split: the compact month with the list under it; bars and
-// heat: the month alone), the week, the days or the agenda.
+// heat: the month alone), the week (as many days as fit, WW2), the days or
+// the agenda.
 //   card: the CalendarWidgetContent it belongs to
 Item {
     id: viewBox
@@ -41,6 +42,7 @@ Item {
         look: viewBox.card.look
         busy: viewBox.card.busy
         shareMark: viewBox.card.shareMark
+        fade: viewBox.card.color
         foldPast: viewBox.card.splitBelow
         showNext: viewBox.card.splitBelow
         ringedId: viewBox.card.popEvent?.id ?? ""
@@ -50,7 +52,10 @@ Item {
         anchors.fill: parent
         active: viewBox.card.view === "week"
         sourceComponent: CalendarWeek {
-            shown: viewBox.card.shown
+            shown: viewBox.card.stripFirst
+            days: viewBox.card.stripDays
+            narrowAxis: viewBox.card.layout === "s" && !viewBox.card.expanded
+            base: viewBox.card.color.a > 0.99 ? viewBox.card.color : Look.surfaceColor("normal")
             look: viewBox.card.look
             busy: viewBox.card.busy
             shareMark: viewBox.card.shareMark
@@ -80,6 +85,8 @@ Item {
         active: viewBox.card.view === "agenda"
         sourceComponent: CalendarAgenda {
             from: viewBox.card.shown
+            fade: viewBox.card.color
+            startAtEnd: viewBox.card.agendaEnd
             look: viewBox.card.look
             busy: viewBox.card.busy
             shareMark: viewBox.card.shareMark

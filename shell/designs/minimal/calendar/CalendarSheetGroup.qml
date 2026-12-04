@@ -6,8 +6,8 @@ import ".."
 import "../../../modules/calendar"
 import "../blocks"
 
-// One account's calendars: the account line (its sync state
-// and name), then a row per calendar: its colour (a ring while hidden), the
+// One account's calendars: the account line (its name; the sync state
+// only while something is wrong), then a row per calendar: its colour (a ring while hidden), the
 // name, what it holds ("8 this month", "read-only", "hidden") and a switch
 // that shows or hides it everywhere (calendar_show; the service remembers
 // it). A right-click (or hold) on a row: Only this, Show all, Open in
@@ -53,6 +53,7 @@ Column {
             };
         }
     }
+    readonly property bool trouble: status.kind === "error" || status.kind === "offline"
 
     function menuFor(cal: var, anchor: Item): void {
         const url = CalendarAccounts.webUrl(cal.account);
@@ -95,7 +96,9 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Look.space.sm
 
+            // The sync state only while something is wrong.
             Icon {
+                visible: group.trouble
                 anchors.verticalCenter: parent.verticalCenter
                 name: CalendarFormat.syncIcon(group.status)
                 size: Look.icon.sm
@@ -105,10 +108,13 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 role: "label"
                 color: Theme.onSurfaceVariant
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 0.5
                 text: group.account.name ?? ""
             }
         }
         Label {
+            visible: group.trouble
             anchors.right: parent.right
             anchors.rightMargin: Look.space.sm
             anchors.verticalCenter: parent.verticalCenter

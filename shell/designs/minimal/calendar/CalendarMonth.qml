@@ -7,8 +7,8 @@ import "../../../modules/calendar"
 import "../../../modules/calendar/calendar.js" as C
 import "../blocks"
 
-// Month: weekday names, six weeks of days. The marks: "dots": up to
-// three dots per day in its calendars' colours ("+" for more); balanced
+// Month: weekday names, six weeks of days. The marks: "dots": one dot
+// per calendar of the day (at most three, WM1); balanced
 // draws multi-day events as one line across their days. "bars": bars with
 // titles (all-day and multi-day solid, timed tinted) as many as fit, then
 // "+N". "heat": each day a cell tinted by how many events it has, no marks.
@@ -18,8 +18,9 @@ import "../blocks"
 //   shown:         any day of the month shown
 //   selected:      the selected day
 //   showSelection: draw the selected day ("cell": a surface cell, when a
-//                  day list is beside it; "ring": a ring round its number,
-//                  heat rings the cell)
+//                  day list is beside it; "ring": a ring round its number
+//                  and its week as a band, heat rings the cell)
+// Days before today are a little dimmed.
 //   marks:         "dots" | "bars" | "heat"
 //   rowHeight:     a week's height (0: six weeks fill the height given)
 //   look, busy:    as CalendarEventRow
@@ -69,6 +70,17 @@ Item {
         return out;
     }
 
+    // The selected day's week as a band (the ring style).
+    Rectangle {
+        readonly property int row: Math.floor(month.gridDays.indexOf(month.selected) / 7)
+        visible: month.showSelection && month.selectionStyle === "ring" && !month.heatMode && row >= 0
+        y: grid.y + row * month.cellH
+        width: parent.width
+        height: month.cellH
+        radius: Look.radiusSmall
+        color: Look.surfaceColor("high")
+    }
+
     Row {
         id: names
         width: parent.width
@@ -103,6 +115,7 @@ Item {
                 readonly property string day: modelData
                 readonly property bool inMonth: day.slice(0, 7) === month.monthKey
                 readonly property bool isToday: day === Calendar.today
+                readonly property bool isPast: day < Calendar.today
                 readonly property bool isSelected: month.showSelection && day === month.selected
                 readonly property var evs: Calendar.eventsOn(day)
                 // Marks drawn as dots: not the spans' events (balanced).
@@ -158,7 +171,7 @@ Item {
                         anchors.centerIn: parent
                         role: cell.isToday || (cell.isSelected && month.selectionStyle === "ring") ? "bodyStrong" : (month.number < CalendarLook.dayNumber ? "bodySmall" : "body")
                         tabular: true
-                        color: cell.isToday ? (month.todayRing ? Theme.primary : Theme.onPrimary) : cell.inMonth ? Theme.onSurface : Theme.outline
+                        color: cell.isToday ? (month.todayRing ? Theme.primary : Theme.onPrimary) : !cell.inMonth ? Theme.outline : cell.isPast ? Theme.onSurfaceVariant : Theme.onSurface
                         text: parseInt(cell.day.slice(8), 10)
                     }
                 }
@@ -182,7 +195,7 @@ Item {
                     anchors.topMargin: Look.space.xs - 1
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: CalendarLook.dot - 2
-                    opacity: cell.inMonth ? 1 : CalendarLook.past
+                    opacity: cell.inMonth && !cell.isPast ? 1 : CalendarLook.past
 
                     Repeater {
                         model: cell.dotColors
@@ -194,15 +207,6 @@ Item {
                             radius: width / 2
                             color: modelData === "busy" ? Theme.outline : CalendarFormat.colorOf(modelData)
                         }
-                    }
-                    Label {
-                        visible: cell.dotEvs.length > 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: CalendarLook.dot
-                        verticalAlignment: Text.AlignVCenter
-                        role: "caption"
-                        color: Theme.onSurfaceVariant
-                        text: "+"
                     }
                 }
 

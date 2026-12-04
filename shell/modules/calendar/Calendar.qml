@@ -143,15 +143,22 @@ Singleton {
             pickedView = view;
     }
 
-    // ‹ ›: a month in Month, a week elsewhere.
-    function step(view: string, n: int): void {
+    // ‹ ›: a month in Month, a day in a week of fewer than seven days
+    // (`days` 1-6, the widget's strip; 0: none), a week elsewhere.
+    function step(view: string, n: int, days: int): void {
         closePopover();
         if (view === "month") {
             anchor = C.addMonths(shownDay, n);
             // The day list shows the month's first day (today in its month).
             selected = C.monthOf(today) === anchor ? "" : anchor;
-        } else
-            anchor = C.addDays(shownDay, 7 * n);
+            return;
+        }
+        if (view === "week" && days > 0 && days < 7) {
+            const d = C.addDays(shownDay, n);
+            anchor = d === today ? "" : d;
+            return;
+        }
+        anchor = C.addDays(shownDay, 7 * n);
         if (view === "week" || view === "days") {
             // Keep the selected weekday in the new week.
             selected = C.addDays(selectedDay, 7 * n);

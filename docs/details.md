@@ -18,7 +18,7 @@ since 090, like [music](https://github.com/spectra-org/music).
 - `shell/`: the QML packages Spectra's shell links in: `modules/calendar`
   (data; `CalendarLink` is the connection to the service) and
   `designs/minimal/calendar` (agenda, month, week, days, popover, sheet,
-  editor, lock entry, year, and `window/`: the app window, 103), and the
+  editor, lock entry, and `window/`: the app window, 103), and the
   app entry `calendar-app.qml`. The widget frame lives in Spectra's design.
 - `nix/`: the package (`nix build .#spectra-calendar`).
 
@@ -29,9 +29,10 @@ since 090, like [music](https://github.com/spectra-org/music).
 - The daemon starts it while the calendar is on (on where installed unless the config sets `enable`; it runs with no account too, the widget then hides); the shell starts it after ~4 s when none answers. A missing binary is logged once.
 - Accounts live in the app (`calendar/accounts.json`, the accounts kit); passwords in the keyring under the account name, or `password_file`/`password_command`.
 - Config: `SPECTRA_CALENDAR_CONFIG`, else `calendar.toml`, else `[calendar]` in config.toml. Main keys: `refresh_min`, `week_start`, `time_format`, `edit`, `[widget]` (size, view = "agenda" default, month, toggles, shared_mark), `[window]`, `[modes] sharing`, `[lock]`.
+- The looks (161): the widget has one header row (the title, ‹ › in Week and Month, the view switch as icons, a ⋯ menu: Today, Calendars, Add event, Open calendar, Open in browser); Week shows as many days as fit at ~110 px (M four from yesterday, S three from today; ‹ › move a day; seven: the week), Month calm dots with the chosen week as a band, Agenda a scrolling list that fades at its end and closes with "Nothing after <day>". The window is three cards (sidebar, main, details; the sidebar stays while details are open); Day and Week fit 08–22 into the height; Day is a 560 px column with the next event, free time, tomorrow and what is done beside it; Month a grid with timed lines and all-day bars ("+N more" opens the day); Agenda a 520 px list with the week, today's free time and what is coming beside it. Under 1100 px the sidebar is a drawer behind the menu button, the view switch a menu and the details a sheet away from the event. Events are tinted blocks with a colour edge, the past at half strength; the sync state shows only while it fails (a chip). Layout helpers: `shell/modules/calendar/layout.js` (tests: `tools/calendar-layout-test`).
 - What it keeps in `calendar/` in the state dir: the cache, `shown.json` (hidden calendars), held deletes (sent before a `quit`), `accounts.json`, the logs.
 - Updates: a changed unit restarts on `home-manager switch`; the daemon quits and restarts a service of another install (108); `spectra-org/shell/tools/dev --watch` runs `spectra-calendar restart` on each rebuild.
-- History: decisions 067 (CalDAV, widget, lock entry), 069 (editing), 070 (share marks), 087 (Agenda default; replaced 067's default view), 090 (its own app), 103 (the window), 106 (accounts in the app), 108 (stale builds) ([shell: docs/decisions](https://github.com/spectra-org/shell/blob/master/docs/decisions)).
+- History: decisions 067 (CalDAV, widget, lock entry), 069 (editing), 070 (share marks), 087 (Agenda default; replaced 067's default view), 090 (its own app), 103 (the window), 106 (accounts in the app), 108 (stale builds), 161 (the redesign; Year dropped) ([shell: docs/decisions](https://github.com/spectra-org/shell/blob/master/docs/decisions)).
 
 ## Use
 
@@ -47,8 +48,8 @@ like the music app; it talks to the service only, so it works without
 Spectra. Config `[window]` in calendar.toml (`[calendar.window]` in
 config.toml): `window = "float"` (default) | `"tile"` | `"rules"`,
 `close = "hide"` (default) | `"quit"`, `view = "week"` (default) | `"day"` |
-`"month"` | `"agenda"` | `"year"` (the view it first opens with), `sidebar =
-true`. Clients see them as `state.calendar.app`. In Spectra: the global
+`"month"` | `"agenda"` (the view it first opens with; the dropped `"year"`
+opens Week), `sidebar = true`. Clients see them as `state.calendar.app`. In Spectra: the global
 `spectra:calendar` (bind it yourself: `hl.bind("<your key>",
 (hl.dsp.global("spectra:calendar")))`), `qs ipc call calendar
 open|toggle|close`, the launcher row Calendar. Keys: `?` in the window.

@@ -103,6 +103,26 @@ Singleton {
         return Qt.formatDate(C.toDate(first), "d MMM") + " – " + Qt.formatDate(C.toDate(last), "d MMM");
     }
 
+    // A length of time: "45 min", "2 h", "1 h 15".
+    function span(min: int): string {
+        if (min < 60)
+            return min + " min";
+        const h = Math.floor(min / 60), r = min % 60;
+        return h + " h" + (r > 0 ? " " + r : "");
+    }
+    // A free stretch ({s, e, toEnd}): "14:45 – 16:00 · 1 h 15", "after 21:00".
+    function stretch(f: var): string {
+        if (f.toEnd)
+            return "after " + minute(f.s);
+        return minute(f.s) + " – " + minute(f.e) + " · " + span(f.e - f.s);
+    }
+
+    // The widget week's days: "Thu 19 – Sun 22", "Mon 30 Nov – Wed 2 Dec".
+    function dayRange(first: string, last: string): string {
+        const same = first.slice(0, 7) === last.slice(0, 7);
+        return Qt.formatDate(C.toDate(first), same ? "ddd d" : "ddd d MMM") + " – " + Qt.formatDate(C.toDate(last), same ? "ddd d" : "ddd d MMM");
+    }
+
     // The popover's when: "Friday 20 November, 14:00 – 14:45",
     // "Friday 20 November, all day", "21 – 22 November, all day".
     function when(ev: var): string {

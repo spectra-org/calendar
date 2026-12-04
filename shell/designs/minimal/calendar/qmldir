@@ -19,7 +19,6 @@ CalendarPick CalendarPick.qml
 CalendarEditForm CalendarEditForm.qml
 CalendarQuickAdd CalendarQuickAdd.qml
 CalendarEditor CalendarEditor.qml
-CalendarYear CalendarYear.qml
 CalendarWindow window/CalendarWindow.qml
 CalendarWindowContent window/CalendarWindowContent.qml
 CalendarHeader window/CalendarHeader.qml
@@ -37,3 +36,16 @@ CalendarConflictBanner CalendarConflictBanner.qml
 CalendarFormActions CalendarFormActions.qml
 CalendarFormError CalendarFormError.qml
 CalendarNotesBox CalendarNotesBox.qml
+CalendarBlock parts/CalendarBlock.qml
+CalendarIconSwitch parts/CalendarIconSwitch.qml
+CalendarWeekBlock parts/CalendarWeekBlock.qml
+CalendarWeekDrag parts/CalendarWeekDrag.qml
+CalendarListEnd parts/CalendarListEnd.qml
+CalendarSideCard parts/CalendarSideCard.qml
+CalendarFreeChips parts/CalendarFreeChips.qml
+CalendarDayView views/CalendarDayView.qml
+CalendarDaySide views/CalendarDaySide.qml
+CalendarAgendaView views/CalendarAgendaView.qml
+CalendarMonthGrid views/CalendarMonthGrid.qml
+CalendarDetails window/CalendarDetails.qml
+CalendarWindowViews window/CalendarWindowViews.qml

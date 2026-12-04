@@ -8,10 +8,16 @@ import "../../../modules/calendar/calendar.js" as C
 import "../blocks"
 
 // The next days with events from `from` (empty days
-// skipped), a header per day ("Today", "Tomorrow", the weekday), compact
-// rows; today's events that are over fold into "3 earlier" (a click
-// unfolds), the next one says "in 20 min". Scrolls when it does not fit.
+// skipped), a header per day ("Today", "Tomorrow", the weekday), flat rows;
+// today's events that are over fold into "3 done" on today's header (a
+// click unfolds), the red now line before the next one, which says "in 20
+// min". Scrolls when it does not fit: the end fades while there is more
+// (CalendarListEnd), the list ends in "Nothing after <day>".
 //   from:       the first day
+//   days:       how many days it covers
+//   compact:    one-line rows (the widget); else time and end, calendar and
+//               place under the title (the window)
+//   fade:       the card colour (the end's fade)
 //   look, busy: as CalendarEventRow
 //   ringedId:   the event whose popover is open
 //   shareMark:  as CalendarEventRow
@@ -20,6 +26,11 @@ Item {
     id: agenda
 
     property string from: Calendar.today
+    property int days: Calendar.agendaDays
+    property bool compact: true
+    property color fade: Look.surfaceColor("normal")
+    // Gallery: opens scrolled to the end.
+    property bool startAtEnd: false
     property string look: "quiet"
     property bool busy: false
     property string ringedId: ""
@@ -32,39 +43,50 @@ Item {
     readonly property var nextEv: Calendar.eventsOn(Calendar.today).find(e => !e.all_day && e.t0 > Calendar.nowMs) ?? null
     readonly property var items: {
         const out = [];
-        for (const day of C.days(from, Calendar.agendaDays)) {
+        for (const day of C.days(from, days)) {
             let evs = Calendar.eventsOn(day);
             if (evs.length === 0)
                 continue;
-            out.push({
-                kind: "head",
-                day: day
-            });
+            const isToday = day === Calendar.today;
             const allDay = evs.filter(e => e.all_day);
             let timed = evs.filter(e => !e.all_day);
+            const done = isToday ? timed.filter(e => Calendar.isPast(e)) : [];
+            out.push({
+                kind: "head",
+                day: day,
+                done: done.length
+            });
             for (const e of allDay)
                 out.push({
                     kind: "row",
                     ev: e,
                     day: day
                 });
-            if (day === Calendar.today && !unfolded) {
-                const past = timed.filter(e => Calendar.isPast(e));
-                if (past.length > 0) {
+            if (isToday && !unfolded)
+                timed = timed.filter(e => !done.includes(e));
+            let nowPlaced = !isToday;
+            for (const e of timed) {
+                if (!nowPlaced && e.t0 > Calendar.nowMs) {
                     out.push({
-                        kind: "earlier",
-                        n: past.length
+                        kind: "now"
                     });
-                    timed = timed.filter(e => !past.includes(e));
+                    nowPlaced = true;
                 }
-            }
-            for (const e of timed)
                 out.push({
                     kind: "row",
                     ev: e,
                     day: day
                 });
+            }
+            if (!nowPlaced)
+                out.push({
+                    kind: "now"
+                });
         }
+        if (out.length > 0)
+            out.push({
+                kind: "end"
+            });
         return out;
     }
     // The share marks line up in a column once one row is shared.
@@ -86,6 +108,10 @@ Item {
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        onContentHeightChanged: {
+            if (agenda.startAtEnd)
+                contentY = Math.max(0, contentHeight - height);
+        }
 
         Column {
             id: column
@@ -96,7 +122,7 @@ Item {
                 visible: agenda.items.length === 0
                 role: "bodySmall"
                 color: Theme.outline
-                text: "Nothing in the next " + Calendar.agendaDays + " days"
+                text: "Nothing in the next " + agenda.days + " days"
             }
 
             Repeater {
@@ -108,13 +134,30 @@ Item {
                     required property int index
                     readonly property string kind: modelData.kind
                     width: column.width
-                    height: kind === "row" ? rowItem.implicitHeight : kind === "head" ? headRow.implicitHeight + (index > 0 ? Look.space.sm : 0) : Look.space.xl
+                    height: kind === "row" ? rowItem.implicitHeight : kind === "head" ? headRow.implicitHeight + (index > 0 ? Look.space.sm : 0) : kind === "now" ? Look.space.md : Look.control.sm
 
+                    // "3 done": today's events that are over (a click
+                    // folds or unfolds them).
+                    Label {
+                        visible: entry.kind === "head" && (entry.modelData.done ?? 0) > 0
+                        anchors.right: parent.right
+                        anchors.rightMargin: Look.space.sm
+                        anchors.bottom: parent.bottom
+                        role: "caption"
+                        color: Theme.outline
+                        text: (entry.modelData.done ?? 0) + " done"
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: agenda.unfolded = !agenda.unfolded
+                        }
+                    }
                     Row {
                         id: headRow
                         visible: entry.kind === "head"
                         anchors.bottom: parent.bottom
-                        x: Look.stroke.ring
+                        x: Look.space.xs
                         spacing: Look.space.sm
 
                         Label {
@@ -139,7 +182,7 @@ Item {
                         day: entry.modelData.day ?? ""
                         look: agenda.look
                         busy: agenda.busy
-                        compact: true
+                        compact: agenda.compact
                         shareMark: agenda.shareMark
                         shareColumn: agenda.anyShared
                         showNext: agenda.nextEv !== null && (entry.modelData.ev?.id ?? "") === agenda.nextEv.id
@@ -147,33 +190,45 @@ Item {
                         onClicked: agenda.eventClicked(entry.modelData.ev, rowItem)
                     }
 
+                    // The now line.
                     Row {
-                        visible: entry.kind === "earlier"
+                        visible: entry.kind === "now"
                         anchors.verticalCenter: parent.verticalCenter
                         x: Look.space.sm
+                        width: parent.width - x
                         spacing: Look.space.xs
 
-                        Icon {
+                        Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
-                            name: "expand_more"
-                            size: Look.icon.sm
-                            color: Theme.outline
+                            width: Look.space.sm
+                            height: width
+                            radius: width / 2
+                            color: Theme.error
                         }
-                        Label {
+                        Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
-                            role: "caption"
-                            color: Theme.outline
-                            text: (entry.modelData.n ?? 0) + " earlier"
+                            width: parent.width - Look.space.sm - parent.spacing
+                            height: Look.stroke.ring
+                            radius: height / 2
+                            color: Theme.error
                         }
                     }
-                    MouseArea {
-                        visible: entry.kind === "earlier"
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: agenda.unfolded = true
+                    // The end of the list.
+                    Label {
+                        visible: entry.kind === "end"
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: Look.space.sm
+                        role: "caption"
+                        color: Theme.outline
+                        text: "Nothing after " + Qt.formatDate(C.toDate(C.addDays(agenda.from, agenda.days - 1)), "ddd d MMM")
                     }
                 }
             }
         }
+    }
+
+    CalendarListEnd {
+        flick: flick
+        fade: agenda.fade
     }
 }
