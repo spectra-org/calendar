@@ -1,4 +1,10 @@
 # Changelog
+## 0.4.1 - 2026-12-06
+
+### Changes
+- calendar: the agenda's end fades in the dock too (WA2): lists fade into the card's base, never into a transparent card; a top fade once scrolled (b57cace)
+- calendar: the widget's agenda rows are v0.3.3's pills again (AR1, shell 162): CalendarPillRow, "N earlier", no now line; the WA2 end stays; the window's agenda unchanged (c5cbb9d)
+
 ## 0.4.0 - 2026-12-05
 
 ### Breaking
