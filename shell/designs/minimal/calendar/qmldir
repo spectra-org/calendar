@@ -7,6 +7,7 @@ CalendarDays CalendarDays.qml
 CalendarAgenda CalendarAgenda.qml
 CalendarDayList CalendarDayList.qml
 CalendarEventRow CalendarEventRow.qml
+CalendarPillRow CalendarPillRow.qml
 CalendarPopover CalendarPopover.qml
 CalendarLockEntry CalendarLockEntry.qml
 CalendarLegend CalendarLegend.qml
