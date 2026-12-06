@@ -41,10 +41,14 @@ import "../blocks"
 //   atRight, atBottom: the corner the content is pinned to
 //   popEvent, popAnchor: the open popover's event and the clicked item's
 //               rect in the card (default: Calendar's, for this screen)
+//   base:       the colour under the content, for the lists' fades (its
+//               own; transparent, as in the dock: the dock's bar colour)
 Surface {
     id: card
 
     property string layout: Calendar.widgetConf.size ?? "m"
+    // A fade into a transparent card draws nothing (a hard cut).
+    property color base: color.a > 0 ? color : Look.surfaceColor(Look.barLevel)
     property bool expanded: false
     property bool shareChip: true
     property string view: Calendar.viewFor(expanded)
@@ -315,6 +319,7 @@ Surface {
                     width: parent.width
                     height: visible ? implicitHeight : 0
                     legend: card.legend
+                    fade: card.base
                     busy: card.busy
                     shareMark: card.shareMark
                 }

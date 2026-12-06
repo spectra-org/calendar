@@ -42,7 +42,7 @@ Item {
         look: viewBox.card.look
         busy: viewBox.card.busy
         shareMark: viewBox.card.shareMark
-        fade: viewBox.card.color
+        fade: viewBox.card.base
         foldPast: viewBox.card.splitBelow
         showNext: viewBox.card.splitBelow
         ringedId: viewBox.card.popEvent?.id ?? ""
@@ -55,7 +55,7 @@ Item {
             shown: viewBox.card.stripFirst
             days: viewBox.card.stripDays
             narrowAxis: viewBox.card.layout === "s" && !viewBox.card.expanded
-            base: viewBox.card.color.a > 0.99 ? viewBox.card.color : Look.surfaceColor("normal")
+            base: viewBox.card.base.a > 0.99 ? viewBox.card.base : Look.surfaceColor("normal")
             look: viewBox.card.look
             busy: viewBox.card.busy
             shareMark: viewBox.card.shareMark
@@ -85,7 +85,7 @@ Item {
         active: viewBox.card.view === "agenda"
         sourceComponent: CalendarAgenda {
             from: viewBox.card.shown
-            fade: viewBox.card.color
+            fade: viewBox.card.base
             startAtEnd: viewBox.card.agendaEnd
             look: viewBox.card.look
             busy: viewBox.card.busy
