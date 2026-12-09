@@ -111,12 +111,12 @@ Singleton {
         const u = signin?.step === "browser" ? (signin.url ?? "") : "";
         if (u !== "" && u !== opened && CalendarLink.connected) {
             opened = u;
-            Qt.openUrlExternally(u);
+            AppScope.openUrl(u);
         }
     }
     function openWeb(a: var): void {
         if (a?.web_url)
-            Qt.openUrlExternally(a.web_url);
+            AppScope.openUrl(a.web_url);
     }
 
     // --- Words ------------------------------------------------------------------
@@ -260,15 +260,10 @@ Singleton {
         }
         return "";
     }
-    // Opens it with xdg-open (the session's own Qt settings).
+    // Opens it with xdg-open in its own scope (AppScope).
     function openWebFor(account: string): void {
         const url = webUrl(account);
-        if (url === "" || !url.startsWith("https://"))
-            return;
-        Quickshell.execDetached({
-            command: ["xdg-open", url],
-            workingDirectory: Quickshell.env("HOME"),
-            environment: SessionEnv.restore
-        });
+        if (url.startsWith("https://"))
+            AppScope.openUrl(url);
     }
 }
