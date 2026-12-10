@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import "."
 import "../../core"
+import "../accounts"
 import "../accounts/accounts.js" as Accounts
 
 // The calendar's accounts (the accounts kit's provider): every account
@@ -31,6 +32,39 @@ Singleton {
 
     function find(name: string): var {
         return list.find(a => a.name === name) ?? null;
+    }
+
+    // --- The shared Nextcloud account (174 NA2) ------------------------------
+
+    // A list to show instead of <state>/spectra/accounts.json (gallery, probe).
+    property var sharedFake: null
+    property SharedAccounts sharedFile: SharedAccounts {
+        fake: root.sharedFake
+    }
+    // The one "Use your Nextcloud account" offers, else null.
+    readonly property var shared: sharedFile.first("nextcloud")
+    // The shared account an account uses (null: its own login, or gone).
+    function sharedOf(a: var): var {
+        return a?.shared ? sharedFile.find(a.shared) : null;
+    }
+    // A calendar account's name for one using the shared account: its user,
+    // else the shared name, else with -2, -3 … (not taken here).
+    function freeName(s: var): string {
+        const free = n => n !== "" && !list.some(a => a.name === n);
+        const base = (s?.user ?? "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 60) || s?.name || "nextcloud";
+        if (free(base))
+            return base;
+        for (let i = 2; i < 100; i++)
+            if (free(base + "-" + i))
+                return base + "-" + i;
+        return "";
+    }
+    // "Manage account": the shared account's settings on its server, in
+    // the browser (on the user's press).
+    function manageShared(a: var): void {
+        const s = sharedOf(a);
+        if ((s?.url ?? "").startsWith("https://") || (s?.url ?? "").startsWith("http://127.0.0.1") || (s?.url ?? "").startsWith("http://localhost"))
+            AppScope.openUrl(s.url + "/index.php/settings/user");
     }
 
     // --- Actions --------------------------------------------------------------
@@ -104,16 +138,6 @@ Singleton {
             }
         });
     }
-    // The login page of a waiting Nextcloud sign-in, opened once (only
-    // with a service: never from fake data).
-    property string opened: ""
-    onSigninChanged: {
-        const u = signin?.step === "browser" ? (signin.url ?? "") : "";
-        if (u !== "" && u !== opened && CalendarLink.connected) {
-            opened = u;
-            AppScope.openUrl(u);
-        }
-    }
     function openWeb(a: var): void {
         if (a?.web_url)
             AppScope.openUrl(a.web_url);
@@ -140,6 +164,7 @@ Singleton {
             forbidden: "No access",
             no_calendars: "No calendars found at that address",
             redirect: "Redirected to another server; refused",
+            shared: "Signed in through your Nextcloud account: sign it out there, or remove it from Calendar",
             offline: "The calendar service is not running"
         });
     }
@@ -147,6 +172,7 @@ Singleton {
         return ({
                 device: "Nextcloud sign-in (app password) · keyring",
                 password: "User and password · keyring",
+                shared: "Your Nextcloud account (shared with your other apps)",
                 file: "Password file or command"
             })[a?.auth ?? ""] ?? "";
     }
@@ -200,15 +226,20 @@ Singleton {
             };
         if (a.status === "never" || !a.last_sync)
             return {
-                text: "Not synced yet",
+                text: withShared(a, "Not synced yet"),
                 tone: "",
                 icon: ""
             };
         return {
-            text: "Synced " + ago(a.last_sync),
+            text: withShared(a, "Synced " + ago(a.last_sync)),
             tone: "",
             icon: ""
         };
+    }
+    // A healthy line with the shared note: "Synced 2 min ago · your Nextcloud account".
+    function withShared(a: var, text: string): string {
+        const n = Accounts.sharedNote(a, "Nextcloud");
+        return n === "" ? text : text + " · " + n;
     }
     function needsSignIn(a: var): bool {
         return Accounts.needsSignIn(a);
