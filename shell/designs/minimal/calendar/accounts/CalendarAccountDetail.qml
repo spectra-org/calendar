@@ -37,12 +37,9 @@ Item {
     AccountDetailFrame {
         id: frame
         anchors.fill: parent
-        // The frame's own Sign in / Sign out / Remove stay away for a shared one
-        // (its buttons are below).
-        account: root.usesShared ? Object.assign({}, root.e, {
-            auth: "file",
-            source: "shared"
-        }) : root.account
+        account: root.account
+        // A shared one has its own buttons (below) instead of the frame's.
+        actionsShown: !root.usesShared
         icon: CalendarAccounts.kindIcon(root.e.kind ?? "")
         tertiary: CalendarAccounts.kindTertiary(root.e.kind ?? "")
         subtitle: CalendarAccounts.kindName(root.e.kind ?? "") + (root.usesShared ? " · " + Accounts.sharedNote(root.e, "Nextcloud") : root.e.host ? " · " + root.e.host : "")
