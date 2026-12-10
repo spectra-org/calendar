@@ -153,8 +153,6 @@ AccountServiceAdd {
             visible: !root.nextcloud
             width: parent.width
             userShown: !root.again
-            // The calendar window's class (its `//@ pragma AppId`).
-            fillClass: "spectra-calendar"
             fillUrl: root.again?.url || urlField.text.trim()
             fillApp: "Calendar"
         }
