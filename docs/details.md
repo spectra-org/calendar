@@ -71,7 +71,11 @@ before), or where the config points (`password_file`, `password_command`).
 **The shared Nextcloud account** (shell 174 NA2): when
 `<state>/spectra/accounts.json` has a Nextcloud account (signed in by
 another app, or by Calendar with "Let my other apps use this account"),
-Add account → Nextcloud offers **Use your Nextcloud account**
+and Calendar has no account at all (none in the config, none added),
+Calendar uses it by itself, at start or as soon as it is signed in
+(once per shared account, kept in `calendar/shared-used.json`: removed
+from Calendar, it stays removed; never beside an account of its own).
+Otherwise Add account → Nextcloud offers **Use your Nextcloud account**
 (preselected: added at once, no server or sign-in; named after its user)
 or **Sign in separately** (Calendar's own login, as before). With none,
 the server step's box (on by default) makes Calendar's sign-in the shared
