@@ -8,6 +8,8 @@ The brief for this repo; the project-wide rules follow at the end. Tier: stable.
 - **Never contact the user's Nextcloud or any real CalDAV server, never run `spectra calendar login/logout` (or `spectra-calendar login/logout`) for real, never read or write their keyring.** Live checks: a local radicale and `password_file`; tests: the fake server and `FakeStore`.
 - Privacy: events never pass through the daemon; `state.calendar` goes through `CalendarInfo::for_host` (no addresses, sign-ins or tests). While sharing the service cuts what clients get by `[modes] sharing = "busy"|"hidden"|"shown"`, the lock entry hides, no search, no "open in browser", no share marks; `SPECTRA_CALENDAR_DEBUG=1` logs counts and ranges only, never event text. Keep new fields out of the host copy unless the widget needs them.
 - `login` writes `calendar/accounts.json` and the keyring, never the config.
+- **The shared Nextcloud account is optional (shell 174, you: "dont have it only possible that way"):** plain CalDAV and Calendar's own Nextcloud login stay whole paths that need no `<state>/spectra/accounts.json` and never write it. Calendar writes the shared file only for a sign-in the user shared (the box) or renewed through an account using it; signing a shared account out (`spectra/<name>`) is never Calendar's: its Sign out is refused, Remove leaves it alone. Keyring keys: Calendar's own at the bare `<name>`, the shared one at `spectra/<name>`.
+- **No browser by itself:** the window opens Login Flow v2's page only on the user's press (`opensBrowser`), the CLI only because the user ran `login`; never from a state change, the service or a timer.
 - Config types derive `schemars::JsonSchema`; after a change run [`shell: tools/nix-options/gen`](https://github.com/spectra-org/shell/blob/master/tools/nix-options/gen) and commit both.
 - Updates (108): a changed `spectra-calendar` unit restarts on `home-manager switch` (once); the restarted daemon quits and restarts a service of another install (another store path, the dev checkout); a window of another build quits when the new one is opened (`spectra-calendar app open`, spectra:calendar). Check: `nix develop -c spectra-org/music/tools/build-test/run.sh [service|app]`.
 
@@ -18,11 +20,14 @@ The brief for this repo; the project-wide rules follow at the end. Tier: stable.
 - The window needs a short XDG_RUNTIME_DIR (socket paths max 108 chars), a private Xvfb (`-nolisten unix`) and `SPECTRA_CALENDAR` pointing at a copied build.
 - Hidden calendars (`show|hide`) still sync but leave every view; kept in `calendar/shown.json`.
 - `url` must be https; http only to localhost.
+- An account using the shared one stores only `shared` (plus what its sign-in learned); `core::resolve` puts the shared server (`/remote.php/dav`) and user in. Its shared account gone: listed (sign in needed), left out of the sync.
+- Fill from vault sends the window class `spectra-calendar` (`//@ pragma AppId` in `shell/calendar-app.qml`); the vault must accept that class (`[fill] request_classes`).
 
 ## Live test
 1. Gallery: `nix develop -c spectra-org/shell/tools/gallery/render.sh <out> all CalendarSizes,CalendarViews,CalendarWindow,CalendarAccounts` and look at the PNGs.
 2. A local radicale (`nix shell --inputs-from . nixpkgs#radicale`) on 127.0.0.1, an account with `password_file`, the service from a copied build with temp XDG_RUNTIME_DIR, XDG_STATE_HOME and SPECTRA_CALENDAR_CONFIG under dbus-run-session.
 3. `spectra-calendar list|sync|status`; window keys: `nix develop -c tools/calendar-keys-test/run.sh`.
+4. Shared account and Fill from vault: `nix develop -c tools/calendar-accounts-probe/run.sh <out>` (PROBE lines; look at `shared.png`, `none.png`). Service side: `cargo test -p spectra-calendar shared` (fake Login Flow v2, `FakeStore`).
 Details: [shell: docs/running.md](https://github.com/spectra-org/shell/blob/master/docs/running.md) (calendar, calendar window, accounts).
 
 ## Project-wide rules

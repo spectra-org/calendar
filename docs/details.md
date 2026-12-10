@@ -27,12 +27,13 @@ since 090, like [music](https://github.com/spectra-org/music).
 - One service per session, `spectra-calendar serve`, does CalDAV discovery, ctag sync, repeat expansion, writes (ETag-checked), the cache and the privacy cut. Socket `$XDG_RUNTIME_DIR/spectra-calendar.sock` (or `<SPECTRA_SOCKET>-calendar`), its own bus (`hub.rs`), log `calendar/service.log` in the state dir.
 - Clients: Spectra's shell (`CalendarLink` in `modules/calendar`: the widget, lock entry, sheet, editor), the calendar window (`calendar-app.qml`, its own Quickshell process through `spectra-qsapp`, IPC target `calendarapp`), the CLI (`spectra calendar …` runs the same), and the Spectra daemon ([`shell: crates/calendar-client`](https://github.com/spectra-org/shell/blob/master/crates/calendar-client): keeps the service running, sends the share privacy `host`, mirrors `state.calendar` without events; addresses and sign-ins stripped by `CalendarInfo::for_host`).
 - The daemon starts it while the calendar is on (on where installed unless the config sets `enable`; it runs with no account too, the widget then hides); the shell starts it after ~4 s when none answers. A missing binary is logged once.
-- Accounts live in the app (`calendar/accounts.json`, the accounts kit); passwords in the keyring under the account name, or `password_file`/`password_command`.
+- Accounts live in the app (`calendar/accounts.json`, the accounts kit); passwords in the keyring under the account name, or `password_file`/`password_command`. An account may instead use the shared Nextcloud account (`<state>/spectra/accounts.json`, watched; shell 174 NA2): its server, user and secret (`spectra/<name>` in the keyring) come from there. Calendar never needs one: its own logins work as before.
+- Nextcloud sign-ins run the kit's Login Flow v2 (`flow::login_v2`); the window opens the login page only on Continue or "Open the page again", the CLI `login` opens it itself (the user ran it).
 - Config: `SPECTRA_CALENDAR_CONFIG`, else `calendar.toml`, else `[calendar]` in config.toml. Main keys: `refresh_min`, `week_start`, `time_format`, `edit`, `[widget]` (size, view = "agenda" default, month, toggles, shared_mark), `[window]`, `[modes] sharing`, `[lock]`.
 - The looks (161): the widget has one header row (the title, ‹ › in Week and Month, the view switch as icons, a ⋯ menu: Today, Calendars, Add event, Open calendar, Open in browser); Week shows as many days as fit at ~110 px (M four from yesterday, S three from today; ‹ › move a day; seven: the week), Month calm dots with the chosen week as a band, Agenda a scrolling list that fades at its end and closes with "Nothing after <day>". The window is three cards (sidebar, main, details; the sidebar stays while details are open); Day and Week fit 08–22 into the height; Day is a 560 px column with the next event, free time, tomorrow and what is done beside it; Month a grid with timed lines and all-day bars ("+N more" opens the day); Agenda a 520 px list with the week, today's free time and what is coming beside it. Under 1100 px the sidebar is a drawer behind the menu button, the view switch a menu and the details a sheet away from the event. Events are tinted blocks with a colour edge, the past at half strength; the sync state shows only while it fails (a chip). Layout helpers: `shell/modules/calendar/layout.js` (tests: `tools/calendar-layout-test`).
 - What it keeps in `calendar/` in the state dir: the cache, `shown.json` (hidden calendars), held deletes (sent before a `quit`), `accounts.json`, the logs.
 - Updates: a changed unit restarts on `home-manager switch`; the daemon quits and restarts a service of another install (108); `spectra-org/shell/tools/dev --watch` runs `spectra-calendar restart` on each rebuild.
-- History: decisions 067 (CalDAV, widget, lock entry), 069 (editing), 070 (share marks), 087 (Agenda default; replaced 067's default view), 090 (its own app), 103 (the window), 106 (accounts in the app), 108 (stale builds), 161 (the redesign; Year dropped) ([shell: docs/decisions](https://github.com/spectra-org/shell/blob/master/docs/decisions)).
+- History: decisions 067 (CalDAV, widget, lock entry), 069 (editing), 070 (share marks), 087 (Agenda default; replaced 067's default view), 090 (its own app), 103 (the window), 106 (accounts in the app), 108 (stale builds), 161 (the redesign; Year dropped), 173 (Fill from vault), 174 (the shared Nextcloud account) ([shell: docs/decisions](https://github.com/spectra-org/shell/blob/master/docs/decisions)).
 
 ## Use
 
@@ -66,6 +67,25 @@ with the server). They are kept in `calendar/accounts.json` in the state
 dir (never a secret); passwords in the keyring under the account's name (as
 before), or where the config points (`password_file`, `password_command`).
 `spectra-calendar login` adds to the same file.
+
+**The shared Nextcloud account** (shell 174 NA2): when
+`<state>/spectra/accounts.json` has a Nextcloud account (signed in by
+another app, or by Calendar with "Let my other apps use this account"),
+Add account → Nextcloud offers **Use your Nextcloud account**
+(preselected: added at once, no server or sign-in; named after its user)
+or **Sign in separately** (Calendar's own login, as before). With none,
+the server step's box (on by default) makes Calendar's sign-in the shared
+account: its app password once at `spectra/<name>` in the keyring, the
+account in the shared file, Calendar's account only naming it (`shared`).
+Such an account shows "your Nextcloud account"; its detail has **Remove
+from Calendar** (the shared login stays) and **Manage account** (the
+server's settings in the browser) instead of Sign out; Sign in again
+renews the shared app password for every app using it. Signed out
+everywhere (gone from the file), it needs a sign-in, is left out of the
+sync and offers Remove. Calendar's own logins never touch the shared
+file and keep their bare-name keyring keys. The CalDAV form's user field
+has **Fill from vault** (173 VS1; class `spectra-calendar`) while the
+vault answers. Probe: `tools/calendar-accounts-probe/run.sh [<outdir>]`.
 
 `[[accounts]]` in the config still work and stay **managed by config**:
 shown with a lock, read-only here; on a fresh install they say "Sign in
@@ -107,4 +127,4 @@ lists the exact set.
 - `shell/calendar-app.qml`: the window's entry; `shell/modules/calendar/` (data, `CalendarLink`, `CalendarAccounts`), `shell/designs/minimal/calendar/` (views, popover, sheet, editor, lock entry, `window/`, `accounts/`), all linked into Spectra's shell.
 - `nix/`: the package.
 - Spectra side: [`shell: crates/calendar-client`](https://github.com/spectra-org/shell/blob/master/crates/calendar-client) (the daemon's client); the widget frame `CalendarWidget` and `CalendarMenu` in Spectra's minimal design.
-- Probes: `tools/calendar-keys-test/` (window keys); gallery pages `Calendar*` (e.g. CalendarSizes, CalendarViews, CalendarWindow, CalendarAccounts).
+- Probes: `tools/calendar-keys-test/` (window keys); `tools/calendar-accounts-probe/` (the shared account's add steps and detail, Fill from vault); gallery pages `Calendar*` (e.g. CalendarSizes, CalendarViews, CalendarWindow, CalendarAccounts).

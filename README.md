@@ -6,7 +6,7 @@ CalDAV calendars on the desktop: a calendar window (week, day, month, agenda) wi
 
 | Server | Sign-in |
 | --- | --- |
-| Nextcloud | in the browser (Login Flow v2); an app password is made |
+| Nextcloud | in the browser (Login Flow v2); an app password is made. Or use the Nextcloud account your other Spectra apps share: no sign-in |
 | Other CalDAV servers | address, user and password |
 
 Events can be read, added, changed and deleted; tasks (VTODO) are not shown. Passwords go to the keyring, or come from a `password_file` or `password_command`.
