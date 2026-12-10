@@ -17,17 +17,18 @@ use crate::dav::fake::*;
 use crate::secret::FakeStore;
 use crate::service::{Opts, serve};
 
-fn form(name: &str, pw: &str) -> CalendarAccountForm {
+pub(super) fn form(name: &str, pw: &str) -> CalendarAccountForm {
     CalendarAccountForm {
         kind: "caldav".into(),
         name: name.into(),
         url: format!("{BASE}/remote.php/dav"),
         username: Some("me".into()),
         password: Some(pw.into()),
+        ..Default::default()
     }
 }
 
-async fn done(c: &mut Client, m: ClientMsg) -> Result<(), String> {
+pub(super) async fn done(c: &mut Client, m: ClientMsg) -> Result<(), String> {
     let req = match &m {
         ClientMsg::AccountAdd { req, .. }
         | ClientMsg::AccountTest { req, .. }
@@ -48,7 +49,7 @@ async fn done(c: &mut Client, m: ClientMsg) -> Result<(), String> {
     .await
 }
 
-fn acct<'a>(
+pub(super) fn acct<'a>(
     i: &'a CalendarInfo,
     name: &str,
 ) -> Option<&'a spectra_calendar_core::model::CalendarAccountInfo> {

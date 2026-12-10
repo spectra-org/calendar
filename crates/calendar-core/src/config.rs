@@ -153,6 +153,11 @@ pub struct Account {
     /// By calendar id (the last part of its address, see `spectra calendar list`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub calendars: BTreeMap<String, CalendarOverride>,
+    /// The shared account it signs in with (an app account's choice, never
+    /// the config's): its server, user and secret.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub shared: Option<spectra_accounts::Shared>,
 }
 
 #[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]

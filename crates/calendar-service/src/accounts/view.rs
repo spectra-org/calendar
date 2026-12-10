@@ -47,6 +47,7 @@ pub fn compose(info: &CalendarInfo, acc: &AccountsState) -> CalendarInfo {
         a.url = m.url.clone();
         a.host = m.host.clone();
         a.auth = m.auth.clone();
+        a.shared = m.shared.clone();
         a.source = m.source.clone();
         a.locked = m.locked.clone();
         a.managed_by = m.managed_by.clone();

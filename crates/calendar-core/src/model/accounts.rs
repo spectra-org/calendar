@@ -19,6 +19,11 @@ pub struct CalendarAccountForm {
     pub url: String,
     pub username: Option<String>,
     pub password: Option<String>,
+    /// Use this shared account (its name): no server, no sign-in.
+    pub shared: Option<String>,
+    /// A Nextcloud sign-in also becomes the shared account the other apps
+    /// can use ("Let my other apps use this account").
+    pub share: bool,
 }
 
 impl fmt::Debug for CalendarAccountForm {
@@ -29,6 +34,8 @@ impl fmt::Debug for CalendarAccountForm {
             .field("url", &self.url)
             .field("username", &self.username)
             .field("password", &self.password.as_ref().map(|_| "<hidden>"))
+            .field("shared", &self.shared)
+            .field("share", &self.share)
             .finish()
     }
 }

@@ -4,8 +4,10 @@
 //! service runs the accounts page's actions (`actor`, `actions`): sign-ins
 //! behind the kit's `LoginFlow` (`nextcloud`: Login Flow v2; `password`: a
 //! CalDAV password), Test connection behind `ConnectionTest` (`test`), and
-//! their part of `state.calendar` (`view`). Passwords only in the keyring,
-//! under the account's name, or where the config points.
+//! their part of `state.calendar` (`view`), and the shared Nextcloud
+//! account (`shared`: use it, or let a sign-in become it). Passwords only in
+//! the keyring, under the account's name (a shared one's at
+//! `spectra/<shared name>`), or where the config points.
 
 use std::path::{Path, PathBuf};
 
@@ -23,6 +25,7 @@ mod actor;
 mod keep;
 pub mod nextcloud;
 pub mod password;
+mod shared;
 pub mod test;
 pub mod view;
 
@@ -108,7 +111,7 @@ mod tests {
         assert!(a.adopted);
         assert_eq!(a.fields["username"], "me");
         // The config no longer declares it: it carries on from the app.
-        let e = core::effective(&Config::default(), &s);
+        let e = core::effective(&Config::default(), &s, &Default::default());
         assert_eq!(e.accounts[0].name, "cloud");
         // Never again.
         std::fs::write(core::file(dir), "{\"version\":1,\"adopted\":true}").unwrap();
@@ -140,7 +143,10 @@ mod tests {
         let a = s.find("nextcloud").unwrap();
         assert!(a.adopted && s.restored);
         assert_eq!(a.fields["username"], "me");
-        assert_eq!(core::effective(&c, &s).accounts.len(), 1);
+        assert_eq!(
+            core::effective(&c, &s, &Default::default()).accounts.len(),
+            1
+        );
         // Removed in the app later: stays removed.
         store::edit(&core::file(&state), |s| s.remove("nextcloud")).unwrap();
         adopt_at_start(&state, &c, &src);

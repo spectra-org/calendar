@@ -56,10 +56,10 @@ pub async fn login(url: &str, name: &str) -> anyhow::Result<()> {
     let src = config::source(&paths::env);
     let cfg = config::load(&src)?;
     let done = login::login(
-        &crate::system_transport(),
+        &login::post(crate::system_transport()),
         &keyring(),
-        &login::xdg_open(),
-        &login::tokio_sleep(),
+        &login::xdg_open,
+        &login::rt_sleep(),
         url,
         name,
         &mut |s: &str| println!("{s}"),
@@ -127,7 +127,7 @@ mod tests {
         let w = s.find("work").unwrap();
         assert_eq!(w.fields["url"], "https://c.example/remote.php/dav");
         assert_eq!(w.fields["username"], "me");
-        let e = accounts::effective(&cfg, &s);
+        let e = accounts::effective(&cfg, &s, &Default::default());
         assert_eq!(e.accounts.len(), 2);
     }
 }

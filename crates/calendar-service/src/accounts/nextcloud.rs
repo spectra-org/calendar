@@ -1,68 +1,57 @@
-//! Nextcloud's sign-in for the app, behind the kit's `LoginFlow`:
-//! Login Flow v2 (`caldav::login::flow`). The browser step shows the login
-//! page (the app opens it), then the server is polled every 3 s until the
-//! user approved there (20 min at most) or Cancel. What comes back: the
-//! app password (for the keyring), the login name and the DAV address.
+//! Nextcloud's sign-in for the app: the kit's Login Flow v2 (`LoginV2`,
+//! the one every app runs) over the calendar's HTTP. The browser step shows
+//! the login page (the app opens it on the user's press), then the server
+//! is polled until the user approved there (20 min at most) or Cancel.
+//! What comes back: the app password (for the keyring), the login name and
+//! the DAV address (`url`, from the server's base address).
 
-use spectra_accounts::flow::{FlowError, Form, Io, LoginFlow, Method, SignedIn, Step};
+use spectra_accounts::flow::login_v2::{LoginV2, base_url};
+use spectra_accounts::flow::{FlowError, Form, Io, LoginFlow, Method, SignedIn};
 use spectra_rt::BoxFuture;
 
 use crate::http::Transport;
-use crate::login::{LoginError, POLL_EVERY, POLLS, Sleep, dav_url, flow};
+use crate::login::{Sleep, dav_url, post};
 
 pub struct Nextcloud {
-    pub transport: Transport,
-    pub sleep: Sleep,
+    pub flow: LoginV2,
 }
 
-/// A failed start, as a kind the app words.
-pub fn kind(e: &LoginError) -> &'static str {
-    match e {
-        LoginError::BadName => "bad_name",
-        LoginError::BadUrl(_) => "bad_url",
-        LoginError::NoFlow(_) => "no_flow",
-        LoginError::OtherOrigin => "other_origin",
-        LoginError::TimedOut => "timed_out",
-        LoginError::Keyring(_) => "keyring",
+impl Nextcloud {
+    pub fn new(transport: Transport, sleep: Sleep) -> Self {
+        Self {
+            flow: LoginV2 {
+                post: post(transport),
+                sleep,
+            },
+        }
     }
+}
+
+/// A sign-in's base address (`url`) as the account's DAV address.
+pub fn to_dav(mut s: SignedIn) -> SignedIn {
+    if let Some(u) = s.fields.get("url").and_then(|u| u.as_str()) {
+        let dav = dav_url(&base_url(u));
+        s.fields.insert("url".into(), dav.into());
+    }
+    s
+}
+
+/// A sign-in's DAV address back to the server's base (the shared account's).
+pub fn to_base(mut s: SignedIn) -> SignedIn {
+    if let Some(u) = s.fields.get("url").and_then(|u| u.as_str()) {
+        let base = base_url(u);
+        s.fields.insert("url".into(), base.into());
+    }
+    s
 }
 
 impl LoginFlow for Nextcloud {
     fn methods(&self) -> Vec<Method> {
-        vec![Method::Device]
+        self.flow.methods()
     }
 
     fn run<'a>(&'a self, form: Form, io: &'a mut Io) -> BoxFuture<'a, Result<SignedIn, FlowError>> {
-        Box::pin(async move {
-            io.show(Step::Checking);
-            let url = form.field("url").unwrap_or_default();
-            let f = flow::begin(&self.transport, url)
-                .await
-                .map_err(|e| FlowError(kind(&e)))?;
-            io.show(Step::Browser {
-                url: f.login.clone(),
-                redirect: None,
-                paste: false,
-            });
-            for _ in 0..POLLS {
-                // Cancel (or the app gone) ends it; other answers mean nothing here.
-                spectra_rt::select! {
-                    r = io.next() => { r?; continue; },
-                    () = (self.sleep)(POLL_EVERY) => {},
-                }
-                if let Some(done) = flow::poll(&self.transport, &f).await {
-                    let mut fields = spectra_accounts::Fields::new();
-                    fields.insert("url".into(), dav_url(&f.base).into());
-                    fields.insert("username".into(), done.user.into());
-                    return Ok(SignedIn {
-                        secrets: vec![(None, done.app_password)],
-                        fields,
-                        server: Some("Nextcloud".into()),
-                    });
-                }
-            }
-            Err(FlowError("timed_out"))
-        })
+        Box::pin(async move { self.flow.run(form, io).await.map(to_dav) })
     }
 }
 
@@ -72,6 +61,7 @@ mod tests {
 
     use super::*;
     use crate::http::{NetError, Request, Response};
+    use spectra_accounts::flow::Step;
 
     const BASE: &str = "https://cloud.example.invalid";
 
@@ -110,10 +100,7 @@ mod tests {
     }
 
     fn flow(t: Transport) -> Nextcloud {
-        Nextcloud {
-            transport: t,
-            sleep: Arc::new(|_| Box::pin(async {})),
-        }
+        Nextcloud::new(t, Arc::new(|_| Box::pin(async {})))
     }
 
     fn form(url: &str) -> Form {
@@ -124,6 +111,16 @@ mod tests {
         };
         f.fields.insert("url".into(), url.into());
         f
+    }
+
+    #[test]
+    fn dav_and_base_addresses() {
+        let mut s = SignedIn::default();
+        s.fields
+            .insert("url".into(), "https://c.example/nc/".into());
+        let d = to_dav(s);
+        assert_eq!(d.fields["url"], "https://c.example/nc/remote.php/dav");
+        assert_eq!(to_base(d).fields["url"], "https://c.example/nc");
     }
 
     #[spectra_rt::test]

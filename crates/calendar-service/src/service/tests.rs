@@ -258,3 +258,4 @@ async fn a_second_service_leaves_the_first() {
 }
 
 mod accounts;
+mod shared;

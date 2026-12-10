@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use spectra_accounts::store;
+use spectra_accounts::{shared, store};
 use spectra_calendar_core::accounts as core_accounts;
 use spectra_calendar_core::config::{self, Config, Source};
 use spectra_calendar_core::protocol::{self, ServerMsg};
@@ -123,8 +123,16 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
     let mut raw = loaded.unwrap_or_default();
     let acc_file = core_accounts::file(&o.dir);
     let mut acc_watch = store::Watch::new(&acc_file);
-    let effective =
-        |raw: &Config| core_accounts::effective(raw, &store::load(&acc_file, "calendar"));
+    // The shared accounts (a sign-in in another app, signed out everywhere).
+    let shared_file = core_accounts::shared_file(&o.dir);
+    let mut shared_watch = shared::Watch::new(&shared_file);
+    let effective = |raw: &Config| {
+        core_accounts::effective(
+            raw,
+            &store::load(&acc_file, "calendar"),
+            &shared::load(&shared_file, "calendar"),
+        )
+    };
     let mut cfg = effective(&raw);
     let accts = {
         let d = (o.deps)();
@@ -134,7 +142,7 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
                 dir: o.dir.clone(),
                 transport: d.transport,
                 secrets: d.secrets,
-                sleep: crate::login::tokio_sleep(),
+                sleep: crate::login::rt_sleep(),
                 bus: bus.clone(),
                 changed: Box::new(move || {
                     let _ = changed.send(Control::Accounts);
@@ -184,6 +192,7 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
                 // The accounts side wrote accounts.json: the new accounts now.
                 Some(Control::Accounts) => {
                     acc_watch.mark();
+                    shared_watch.mark();
                     cfg = effective(&raw);
                     flush(&bus, &hold).await;
                     worker.abort();
@@ -207,6 +216,11 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
                 if acc_watch.changed() {
                     restart = true;
                     eprintln!("calendar: accounts changed");
+                }
+                // Another app signed the shared account in or out.
+                if shared_watch.changed() {
+                    restart = true;
+                    eprintln!("calendar: shared accounts changed");
                 }
                 if restart {
                     cfg = effective(&raw);

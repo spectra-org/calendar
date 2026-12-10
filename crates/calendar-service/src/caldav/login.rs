@@ -1,63 +1,59 @@
-//! Nextcloud Login Flow v2: `spectra calendar login <url>` asks the
-//! server for a login page, opens it in the browser, polls until the user
-//! approved and stores the app password in the keyring (the CLI then adds
-//! the account to the app). It never writes the config file. Also
-//! `logout`. The flow's halves are in `flow` (the app's sign-in runs them
-//! too).
+//! `spectra calendar login <url>`: Nextcloud Login Flow v2 (the kit's
+//! `flow::login_v2`) asks the server for a login page, opens it in the
+//! browser (the user ran the command), waits until the user approved and
+//! stores the app password in the keyring (the CLI then adds the account to
+//! the app). It never writes the config file. Also `logout`, and
+//! [`post`]: the calendar's HTTP as the flow's port (the app's sign-in runs
+//! the same flow).
 
 use std::fmt;
 use std::sync::Arc;
-use std::time::Duration;
 
-use spectra_rt::BoxFuture;
+pub use spectra_accounts::flow::login_v2::{Post, Reply, Sleep, V2Error, base_url, rt_sleep};
+use spectra_accounts::flow::login_v2::{begin, wait};
+pub use spectra_calendar_core::accounts::dav_url;
 
 use crate::config::valid_name;
-use crate::http::Transport;
+use crate::http::{NetError, Request, Transport};
 use crate::secret::{SecretError, SecretStore};
 
-pub mod flow;
-
-/// Nextcloud drops a login flow after 20 minutes.
-pub const TIMEOUT: Duration = Duration::from_secs(20 * 60);
-pub const POLL_EVERY: Duration = Duration::from_secs(3);
-/// Polls in `TIMEOUT`.
-pub const POLLS: u64 = TIMEOUT.as_secs() / POLL_EVERY.as_secs();
-
-/// A Nextcloud's DAV address from its base address.
-pub fn dav_url(base: &str) -> String {
-    format!("{base}/remote.php/dav")
-}
-
-/// Opens a URL in the browser (`xdg-open`); tests pass a fake.
-pub type Opener = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
-pub type Sleep = Arc<dyn Fn(Duration) -> BoxFuture<'static, ()> + Send + Sync>;
-
-pub fn xdg_open() -> Opener {
-    Arc::new(|url: &str| {
-        std::process::Command::new("xdg-open")
-            .arg(url)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .map(drop)
-            .map_err(|e| e.kind().to_string())
+/// The calendar's transport as the flow's `Post`: a form POST, no
+/// credentials, redirects not followed (the transport never follows them).
+pub fn post(t: Transport) -> Post {
+    Arc::new(move |url: String, body: String| {
+        let t = t.clone();
+        Box::pin(async move {
+            let mut r = Request::new("POST", url);
+            r.content_type = Some("application/x-www-form-urlencoded");
+            r.body = Some(body);
+            let resp = t(r).await.map_err(|e| match e {
+                NetError::Timeout => "timeout",
+                NetError::Network(k) => k,
+            })?;
+            Ok(Reply {
+                status: resp.status,
+                body: resp.body,
+            })
+        })
     })
 }
 
-pub fn tokio_sleep() -> Sleep {
-    Arc::new(|d| Box::pin(spectra_rt::time::sleep(d)))
+/// Opens the login page (`xdg-open`); tests pass a fake.
+pub fn xdg_open(url: &str) -> Result<(), String> {
+    std::process::Command::new("xdg-open")
+        .arg(url)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(drop)
+        .map_err(|e| e.kind().to_string())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoginError {
     BadName,
-    BadUrl(String),
-    /// The server did not start a flow (not a Nextcloud, or too old).
-    NoFlow(String),
-    /// The flow's poll address is on another server.
-    OtherOrigin,
-    TimedOut,
+    Flow(V2Error),
     Keyring(SecretError),
 }
 
@@ -65,13 +61,12 @@ impl fmt::Display for LoginError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::BadName => f.write_str("--name must be 1-64 letters, digits, '.', '_' or '-'"),
-            Self::BadUrl(e) => write!(f, "the url {e}"),
-            Self::NoFlow(why) => write!(
+            Self::Flow(e @ V2Error::NoFlow(_)) => write!(
                 f,
-                "the server did not start a Nextcloud login ({why}); for other servers set username and password_file or password_command"
+                "{e}; for other servers set username and password_file or password_command"
             ),
-            Self::OtherOrigin => f.write_str("the server named another address to poll; refused"),
-            Self::TimedOut => f.write_str("no login within 20 minutes; run it again"),
+            Self::Flow(e @ V2Error::TimedOut) => write!(f, "{e}; run it again"),
+            Self::Flow(e) => e.fmt(f),
             Self::Keyring(e) => write!(
                 f,
                 "{e}: the app password was not stored; revoke it in Nextcloud (Security, Devices & sessions) and use password_file instead"
@@ -81,18 +76,6 @@ impl fmt::Display for LoginError {
 }
 
 impl std::error::Error for LoginError {}
-
-/// The server's base address from what the user typed: no trailing slash,
-/// nothing from `/remote.php` or `/index.php` on.
-pub fn base_url(url: &str) -> String {
-    let mut u = url.trim().trim_end_matches('/').to_string();
-    for cut in ["/remote.php", "/index.php"] {
-        if let Some(i) = u.find(cut) {
-            u.truncate(i);
-        }
-    }
-    u
-}
 
 /// What `login` did, for the caller to print and keep.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,7 +93,7 @@ pub fn config_lines(name: &str, base: &str, user: &str) -> String {
     format!(
         "[calendar]\nenable = true\n\n[[calendar.accounts]]\nname = {}\nkind = \"caldav\"\nurl = {}\nusername = {}\n",
         q(name),
-        q(&format!("{base}/remote.php/dav")),
+        q(&dav_url(base)),
         q(user)
     )
 }
@@ -132,9 +115,9 @@ fn toml_string(s: &str) -> String {
 /// Runs the whole flow. `say` gets the lines for the user (the login URL,
 /// progress); the app password and the poll token never reach it.
 pub async fn login(
-    transport: &Transport,
+    post: &Post,
     store: &Arc<dyn SecretStore>,
-    open: &Opener,
+    open: &(dyn Fn(&str) -> Result<(), String> + Sync),
     sleep: &Sleep,
     url: &str,
     name: &str,
@@ -143,7 +126,7 @@ pub async fn login(
     if !valid_name(name) {
         return Err(LoginError::BadName);
     }
-    let start = flow::begin(transport, url).await?;
+    let start = begin(post, url).await.map_err(LoginError::Flow)?;
     say(&format!(
         "Log in and allow access in the browser. If it did not open, open this:\n  {}",
         start.login
@@ -151,24 +134,17 @@ pub async fn login(
     if open(&start.login).is_err() {
         say("(could not start a browser)");
     }
-    for _ in 0..POLLS {
-        sleep(POLL_EVERY).await;
-        // None until the user approved.
-        let Some(done) = flow::poll(transport, &start).await else {
-            continue;
-        };
-        spectra_secret::store_new(store.as_ref(), name, &done.app_password)
-            .await
-            .map_err(LoginError::Keyring)?;
-        let base = &start.base;
-        return Ok(LoggedIn {
-            name: name.into(),
-            config: config_lines(name, base, &done.user),
-            url: dav_url(base),
-            user: done.user,
-        });
-    }
-    Err(LoginError::TimedOut)
+    let done = wait(post, sleep, &start).await.map_err(LoginError::Flow)?;
+    spectra_secret::store_new(store.as_ref(), name, &done.app_password)
+        .await
+        .map_err(LoginError::Keyring)?;
+    let base = &start.base;
+    Ok(LoggedIn {
+        name: name.into(),
+        config: config_lines(name, base, &done.user),
+        url: dav_url(base),
+        user: done.user,
+    })
 }
 
 /// Deletes the stored app password; true when there was one.
@@ -187,6 +163,7 @@ mod tests {
     use super::*;
     use crate::http::{NetError, Request, Response};
     use crate::secret::FakeStore;
+    use std::time::Duration;
 
     const BASE: &str = "https://cloud.example.invalid";
 
@@ -237,11 +214,11 @@ mod tests {
         Arc::new(|_| Box::pin(async {}))
     }
 
-    fn opener(seen: Arc<Mutex<Vec<String>>>) -> Opener {
-        Arc::new(move |u: &str| {
+    fn opener(seen: Arc<Mutex<Vec<String>>>) -> impl Fn(&str) -> Result<(), String> + Sync + Clone {
+        move |u: &str| {
             seen.lock().unwrap().push(u.to_string());
             Ok(())
-        })
+        }
     }
 
     #[spectra_rt::test]
@@ -252,7 +229,7 @@ mod tests {
         let opened = Arc::new(Mutex::new(Vec::new()));
         let mut said = Vec::new();
         let got = login(
-            &t,
+            &post(t.clone()),
             &store,
             &opener(opened.clone()),
             &no_sleep(),
@@ -298,7 +275,7 @@ mod tests {
         let store: Arc<dyn SecretStore> = Arc::new(FakeStore::default());
         let opened = Arc::new(Mutex::new(Vec::new()));
         let e = login(
-            &t,
+            &post(t.clone()),
             &store,
             &opener(opened.clone()),
             &no_sleep(),
@@ -308,7 +285,7 @@ mod tests {
         )
         .await
         .unwrap_err();
-        assert_eq!(e, LoginError::OtherOrigin);
+        assert_eq!(e, LoginError::Flow(V2Error::OtherOrigin));
         assert!(opened.lock().unwrap().is_empty());
     }
 
@@ -323,7 +300,7 @@ mod tests {
             Box::pin(async {})
         });
         let e = login(
-            &t,
+            &post(t.clone()),
             &store,
             &opener(Arc::default()),
             &sleep,
@@ -333,8 +310,11 @@ mod tests {
         )
         .await
         .unwrap_err();
-        assert_eq!(e, LoginError::TimedOut);
-        assert_eq!(*slept.lock().unwrap(), TIMEOUT);
+        assert_eq!(e, LoginError::Flow(V2Error::TimedOut));
+        assert_eq!(
+            *slept.lock().unwrap(),
+            spectra_accounts::flow::login_v2::TIMEOUT
+        );
         assert_eq!(log.lock().unwrap().len(), 1 + 400);
     }
 
@@ -345,16 +325,16 @@ mod tests {
         let o = opener(Arc::default());
         let run = |store: Arc<dyn SecretStore>, url: &'static str, name: &'static str| {
             let (t, o) = (t.clone(), o.clone());
-            async move { login(&t, &store, &o, &no_sleep(), url, name, &mut |_| {}).await }
+            async move { login(&post(t), &store, &o, &no_sleep(), url, name, &mut |_| {}).await }
         };
         assert_eq!(run(ok.clone(), BASE, "a b").await, Err(LoginError::BadName));
         assert!(matches!(
             run(ok.clone(), "http://cloud.example.invalid", "c").await,
-            Err(LoginError::BadUrl(_))
+            Err(LoginError::Flow(V2Error::BadUrl(_)))
         ));
         assert!(matches!(
             run(ok.clone(), "https://other.example.invalid", "c").await,
-            Err(LoginError::NoFlow(_))
+            Err(LoginError::Flow(V2Error::NoFlow(_)))
         ));
         let locked: Arc<dyn SecretStore> = Arc::new(FakeStore {
             fail: Some(SecretError::Locked),

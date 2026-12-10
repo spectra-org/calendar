@@ -163,6 +163,10 @@ pub struct CalendarAccountInfo {
     pub login: String,
     #[serde(default)]
     pub auth: String,
+    /// The shared account it uses (`<state>/spectra/accounts.json`); empty:
+    /// its own login.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub shared: String,
     /// Unix seconds of the first failed sync in a row, while failing.
     pub offline_since: Option<u64>,
     /// Unix seconds of the last sync that worked.
@@ -221,6 +225,7 @@ impl CalendarInfo {
         for a in &mut self.accounts {
             a.url.clear();
             a.host.clear();
+            a.shared.clear();
         }
         self.signin = None;
         self.check = None;

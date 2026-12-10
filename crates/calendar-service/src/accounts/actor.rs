@@ -11,9 +11,11 @@ use std::sync::Arc;
 
 use spectra_accounts::flow::run::Run;
 use spectra_accounts::flow::{FlowError, Form, SignedIn, Step};
+use spectra_accounts::secret;
+use spectra_accounts::shared::{self, SharedFile};
 use spectra_accounts::store::{self, Stored};
 use spectra_accounts::{Login, Source as From};
-use spectra_calendar_core::accounts as core;
+use spectra_calendar_core::accounts::{self as core, Unusable};
 use spectra_calendar_core::config::{Account, Config};
 use spectra_calendar_core::model::{CalendarAccountInfo, CalendarCheck, CalendarSignIn};
 use spectra_calendar_core::protocol::{ClientMsg, ServerMsg};
@@ -67,8 +69,18 @@ impl Handle {
 pub(super) enum Pending {
     /// A new account: kept once signed in.
     Add(Stored),
+    /// A new account whose sign-in also becomes the shared account the
+    /// other apps can use ("Let my other apps use this account").
+    AddShared { add: Stored, form: Form },
     /// One there already signs in (again); `app`: added in the app.
     Again { name: String, app: bool },
+    /// One using the shared account `shared` signs that one in again (its
+    /// app password expired): every app using it is signed in again.
+    AgainShared {
+        name: String,
+        shared: String,
+        form: Form,
+    },
 }
 
 pub(super) struct Running {
@@ -90,6 +102,8 @@ pub(super) struct Actor {
     pub check: Option<CalendarCheck>,
     pub round: u64,
     pub check_round: u64,
+    /// The shared accounts file, as last read.
+    pub shared: SharedFile,
     last: Option<AccountsState>,
 }
 
@@ -107,6 +121,7 @@ pub fn spawn(ctx: Ctx, cfg: Config, managed_by: String) -> Handle {
         check: None,
         round: 0,
         check_round: 0,
+        shared: SharedFile::default(),
         last: None,
     };
     spectra_rt::spawn(a.serve(rx));
@@ -146,23 +161,35 @@ impl Actor {
     /// The merged list again, and who can sign in.
     pub(super) async fn reload(&mut self) {
         let s = store::load(&core::file(&self.ctx.dir), "calendar");
+        self.shared = shared::load(&core::shared_file(&self.ctx.dir), "calendar");
+        let sf = &self.shared;
         self.list = core::merged(&self.cfg, &s)
             .into_iter()
-            .filter_map(|a| a.to::<Account>().ok().map(|c| (a, c)))
+            .filter_map(|a| {
+                let c = match core::resolve(&a, sf) {
+                    Ok(c) => c,
+                    // Listed, to sign in again or remove.
+                    Err(Unusable::SharedGone(n)) => gone(&a, &n)?,
+                    Err(Unusable::Invalid) => return None,
+                };
+                Some((a, c))
+            })
             .collect();
         let mut logins = BTreeMap::new();
-        for (_, c) in &self.list {
-            let l = if core::auth_of(c) == "file" {
-                Login::Ok
+        for (a, c) in &self.list {
+            let l = if c.shared.is_some() {
+                secret::account_login(core::APP, a, "password", sf, &self.ctx.secrets).await
+            } else if core::auth_of(c) == "file" {
+                Ok(Login::Ok)
             } else {
                 match self.ctx.secrets.get(super::key(&c.name)).await {
-                    Ok(Some(p)) if !p.is_empty() => Login::Ok,
-                    Ok(_) => Login::Needed,
-                    // A locked keyring is no "Sign in needed": the sync says.
-                    Err(_) => Login::Ok,
+                    Ok(Some(p)) if !p.is_empty() => Ok(Login::Ok),
+                    Ok(_) => Ok(Login::Needed),
+                    Err(e) => Err(e),
                 }
             };
-            logins.insert(c.name.clone(), l);
+            // A locked keyring is no "Sign in needed": the sync says.
+            logins.insert(c.name.clone(), l.unwrap_or(Login::Ok));
         }
         self.logins = logins;
     }
@@ -203,6 +230,7 @@ impl Actor {
                         .as_str()
                         .into(),
                     web_url: c.web_url(),
+                    shared: a.shared().unwrap_or_default().into(),
                     ..Default::default()
                 }
             })
@@ -256,4 +284,23 @@ impl Actor {
             run,
         });
     }
+}
+
+/// An account whose shared account is gone, as the list shows it: no
+/// server, "Sign in needed" (the shared name kept, its login gone).
+fn gone(a: &spectra_accounts::Account, shared_name: &str) -> Option<Account> {
+    let mut b = a.clone();
+    b.fields.remove(spectra_accounts::SHARED);
+    b.fields.insert("url".into(), "".into());
+    let mut c: Account = b.to().ok()?;
+    c.url.clear();
+    c.username = None;
+    c.password_file = None;
+    c.password_command = None;
+    c.shared = Some(spectra_accounts::Shared {
+        name: shared_name.into(),
+        kind: core::SHARED_KIND.into(),
+        ..Default::default()
+    });
+    Some(c)
 }

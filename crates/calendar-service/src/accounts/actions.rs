@@ -43,7 +43,7 @@ fn kit_form(f: &CalendarAccountForm, name: &str, url: &str, user: Option<&str>) 
 impl Actor {
     pub(super) async fn on_request(&mut self, m: ClientMsg, out: &UnboundedSender<ServerMsg>) {
         let (req, r) = match m {
-            ClientMsg::AccountAdd { req, form } => (req, self.add(&form)),
+            ClientMsg::AccountAdd { req, form } => (req, self.add(&form).await),
             ClientMsg::AccountTest { req, account, form } => (req, self.test(account, form).await),
             ClientMsg::AccountLogin { req, account, form } => (req, self.login(&account, form)),
             ClientMsg::AccountAnswer {
@@ -82,12 +82,12 @@ impl Actor {
         });
     }
 
-    fn flow(&self, nextcloud: bool) -> Arc<dyn LoginFlow> {
+    pub(super) fn flow(&self, nextcloud: bool) -> Arc<dyn LoginFlow> {
         if nextcloud {
-            Arc::new(Nextcloud {
-                transport: self.ctx.transport.clone(),
-                sleep: self.ctx.sleep.clone(),
-            })
+            Arc::new(Nextcloud::new(
+                self.ctx.transport.clone(),
+                self.ctx.sleep.clone(),
+            ))
         } else {
             Arc::new(Password {
                 transport: self.ctx.transport.clone(),
@@ -95,7 +95,7 @@ impl Actor {
         }
     }
 
-    fn add(&mut self, f: &CalendarAccountForm) -> Res {
+    async fn add(&mut self, f: &CalendarAccountForm) -> Res {
         let name = f.name.trim();
         let nextcloud = match f.kind.as_str() {
             "nextcloud" => true,
@@ -107,6 +107,12 @@ impl Actor {
         }
         if self.find(name).is_some() {
             return Err("taken");
+        }
+        if let Some(n) = f.shared.as_deref().filter(|n| !n.is_empty()) {
+            if !nextcloud {
+                return Err("bad_kind");
+            }
+            return self.add_using_shared(name, n).await;
         }
         let url = if nextcloud {
             base_url(&f.url)
@@ -122,26 +128,43 @@ impl Actor {
         if !nextcloud && (user.is_none() || f.password.as_deref().unwrap_or("").is_empty()) {
             return Err("empty");
         }
-        let mut fields = Fields::new();
-        fields.insert("url".into(), url.clone().into());
-        if let Some(u) = user {
-            fields.insert("username".into(), u.into());
-        }
-        let stored = Stored {
-            name: name.into(),
-            kind: "caldav".into(),
-            adopted: false,
-            fields,
-        };
         // Nextcloud with a password typed in (an app password): checked as CalDAV.
         let device = nextcloud && f.password.as_deref().unwrap_or("").is_empty();
         let form = kit_form(f, name, &url, user);
-        self.start(self.flow(device), form, Pending::Add(stored));
+        let pending = if device && f.share {
+            // The shared account's fields come with the sign-in.
+            Pending::AddShared {
+                add: Stored {
+                    name: name.into(),
+                    kind: "caldav".into(),
+                    adopted: false,
+                    fields: Fields::new(),
+                },
+                form: form.clone(),
+            }
+        } else {
+            let mut fields = Fields::new();
+            fields.insert("url".into(), url.clone().into());
+            if let Some(u) = user {
+                fields.insert("username".into(), u.into());
+            }
+            Pending::Add(Stored {
+                name: name.into(),
+                kind: "caldav".into(),
+                adopted: false,
+                fields,
+            })
+        };
+        self.start(self.flow(device), form, pending);
         Ok(())
     }
 
     fn login(&mut self, name: &str, f: Option<CalendarAccountForm>) -> Res {
         let (a, c) = self.find(name).ok_or("not_found")?;
+        if let Some(sh) = &c.shared {
+            let shared = sh.name.clone();
+            return self.login_shared(name, shared);
+        }
         if core::auth_of(c) == "file" {
             return Err("not_keyring");
         }
@@ -219,6 +242,10 @@ impl Actor {
 
     async fn logout(&mut self, name: &str) -> Res {
         let (_, c) = self.find(name).ok_or("not_found")?;
+        // Signing out the shared account is everywhere: not from here.
+        if c.shared.is_some() {
+            return Err("shared");
+        }
         if core::auth_of(c) == "file" {
             return Err("not_keyring");
         }
@@ -234,13 +261,17 @@ impl Actor {
     }
 
     async fn remove(&mut self, name: &str) -> Res {
-        let (a, _) = self.find(name).ok_or("not_found")?;
+        let (a, c) = self.find(name).ok_or("not_found")?;
         if a.source == From::Config {
             return Err("in_config");
         }
+        // One using the shared account leaves it signed in for the others.
+        let own_login = c.shared.is_none();
         let file = core::file(&self.ctx.dir);
         store::edit(&file, |s| s.remove(name)).map_err(|_| "store")?;
-        let _ = self.ctx.secrets.delete(super::key(name)).await;
+        if own_login {
+            let _ = self.ctx.secrets.delete(super::key(name)).await;
+        }
         for f in crate::cache::load_all(&self.ctx.dir) {
             if f.account == name {
                 crate::cache::remove(&self.ctx.dir, &f.account, &f.id);
