@@ -119,7 +119,11 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
     // 106: the config's accounts move into the app once (a config that loaded).
     if let Some(c) = &loaded {
         accounts::adopt_at_start(&o.dir, c, &src);
+        // No account at all: the shared Nextcloud account, if signed in.
+        accounts::use_shared_if_none(&o.dir, c);
     }
+    // Only a config that loaded tells whether it has accounts.
+    let mut cfg_ok = loaded.is_some();
     let mut raw = loaded.unwrap_or_default();
     let acc_file = core_accounts::file(&o.dir);
     let mut acc_watch = store::Watch::new(&acc_file);
@@ -209,6 +213,7 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
                 if let Some((new, c)) = reloaded {
                     src = new;
                     raw = c;
+                    cfg_ok = true;
                     restart = true;
                     eprintln!("calendar: config reloaded ({})", src.path().map_or("defaults".into(), |p| p.display().to_string()));
                 }
@@ -221,6 +226,9 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
                 if shared_watch.changed() {
                     restart = true;
                     eprintln!("calendar: shared accounts changed");
+                    if cfg_ok && accounts::use_shared_if_none(&o.dir, &raw).is_some() {
+                        acc_watch.mark();
+                    }
                 }
                 if restart {
                     cfg = effective(&raw);

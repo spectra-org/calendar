@@ -22,6 +22,7 @@ use spectra_calendar_core::config::{Config, Source};
 
 mod actions;
 mod actor;
+mod auto;
 mod keep;
 pub mod nextcloud;
 pub mod password;
@@ -30,6 +31,7 @@ pub mod test;
 pub mod view;
 
 pub use actor::{Ctx, Handle, Msg, spawn};
+pub use auto::use_shared_if_none;
 pub use view::{AccountsState, compose};
 
 /// An account's keyring key: its name (`spectra-calendar login` stores it
