@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../../../../core"
 import "../../../../modules/calendar"
+import "../../../../modules/accounts/accounts.js" as Accounts
 import "../../blocks"
 import "../../accounts"
 import "../.."
@@ -52,6 +53,10 @@ AccountServiceAdd {
         })
     formKey: JSON.stringify([kind, urlField.text, nameField.text, login.user, login.password])
     testable: usingShared || urlField.text.trim() !== ""
+    fieldProblems: step === 2 && !again && !usingShared ? ({
+            url: Accounts.urlProblem(urlField.text),
+            name: Accounts.nameProblem(nameField.text, CalendarAccounts.list.map(a => a.name))
+        }) : ({})
     labels: again ? (nextcloud ? ["Sign in"] : ["Password"]) : usingShared ? ["Kind", "Account", "Done"] : ["Kind", "Server", nextcloud ? "Sign in" : "Done"]
     title: again ? "Sign in to " + again.name + (again.login === "needed" ? "" : " again") : usingShared && step === 2 ? "Which Nextcloud account?" : "Add a calendar account"
     browserAgain: step === 3 && signin?.step === "browser" && browserUrl !== ""
@@ -130,6 +135,9 @@ AccountServiceAdd {
             AccountFormField {
                 width: (parent.width - Look.space.md) * 2 / 3
                 label: root.nextcloud ? "Nextcloud address" : "CalDAV address"
+                field: urlField
+                problem: root.problemOf("url")
+                showAll: root.showProblems
                 Field {
                     id: urlField
                     width: parent.width
@@ -140,6 +148,9 @@ AccountServiceAdd {
             AccountFormField {
                 width: (parent.width - Look.space.md) / 3
                 label: "Name"
+                field: nameField
+                problem: root.problemOf("name")
+                showAll: root.showProblems
                 Field {
                     id: nameField
                     width: parent.width
