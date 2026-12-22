@@ -22,6 +22,7 @@ The brief for this repo; the project-wide rules follow at the end. Tier: stable.
 - `url` must be https; http only to localhost.
 - An account using the shared one stores only `shared` (plus what its sign-in learned); `core::resolve` puts the shared server (`/remote.php/dav`) and user in. Its shared account gone: listed (sign in needed), left out of the sync.
 - Fill from vault sends the window class `spectra-calendar` (`//@ pragma AppId` in `shell/calendar-app.qml`); the vault must accept that class (`[fill] request_classes`).
+- The editor's qmlls runs outside the dev shell and takes its import paths (Qt, Quickshell) from `.qmlls.ini` (git-ignored), which the dev shell writes on entry: enter it (or `direnv reload`) after a `flake.lock` change, then restart qmlls.
 
 ## Live test
 1. Gallery: `nix develop -c spectra-org/shell/tools/gallery/render.sh <out> all CalendarSizes,CalendarViews,CalendarWindow,CalendarAccounts` and look at the PNGs.
