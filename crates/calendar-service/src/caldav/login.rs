@@ -14,29 +14,8 @@ use spectra_accounts::flow::login_v2::{begin, wait};
 pub use spectra_calendar_core::accounts::dav_url;
 
 use crate::config::valid_name;
-use crate::http::{NetError, Request, Transport};
 use crate::secret::{SecretError, SecretStore};
-
-/// The calendar's transport as the flow's `Post`: a form POST, no
-/// credentials, redirects not followed (the transport never follows them).
-pub fn post(t: Transport) -> Post {
-    Arc::new(move |url: String, body: String| {
-        let t = t.clone();
-        Box::pin(async move {
-            let mut r = Request::new("POST", url);
-            r.content_type = Some("application/x-www-form-urlencoded");
-            r.body = Some(body);
-            let resp = t(r).await.map_err(|e| match e {
-                NetError::Timeout => "timeout",
-                NetError::Network(k) => k,
-            })?;
-            Ok(Reply {
-                status: resp.status,
-                body: resp.body,
-            })
-        })
-    })
-}
+pub use spectra_dav::login::post;
 
 /// Opens the login page (`xdg-open`); tests pass a fake.
 pub fn xdg_open(url: &str) -> Result<(), String> {
@@ -161,7 +140,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
-    use crate::http::{NetError, Request, Response};
+    use crate::http::{NetError, Request, Response, Transport};
     use crate::secret::FakeStore;
     use std::time::Duration;
 

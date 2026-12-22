@@ -34,7 +34,7 @@ pub fn net_problem(e: &NetError) -> Problem {
 pub fn dav_problem(e: &DavError) -> Problem {
     match e {
         DavError::Auth => Problem::Auth,
-        DavError::NotFound | DavError::NoCalendars => Problem::NotFound,
+        DavError::NotFound | DavError::NoHome(_) => Problem::NotFound,
         DavError::BadReply => Problem::WrongKind,
         DavError::Net(n) => net_problem(n),
         DavError::Forbidden | DavError::Status(_) | DavError::Redirect | DavError::Conflict => {

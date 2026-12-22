@@ -127,7 +127,7 @@ lists the exact set.
 ## Files
 
 - `crates/calendar-core/`: `model/` (wire types, `state.calendar`, `CalendarInfo::for_host`), `config/`, `protocol/`, `accounts.rs` (merge, effective config), `paths.rs`, `launch.rs`.
-- `crates/calendar-service/`: `service/`, `hub.rs`, `run/` (the loop), `caldav/` (dav, xml, http, share, sync, login), `ical/` (ics, write), `store/` (cache, shown, writes: held deletes), `view/`, `quick.rs` (quick add), `accounts/`, `secret.rs`, `cli/`.
+- `crates/calendar-service/`: `service/`, `hub.rs`, `run/` (the loop), `caldav/` (dav: CalDAV over the kit's `spectra-dav`, whose fake server the tests use; xml and http: the kit's with the calendar's bodies and user agent; share, sync, login), `ical/` (ics, write), `store/` (cache, shown, writes: held deletes), `view/`, `quick.rs` (quick add), `accounts/`, `secret.rs`, `cli/`.
 - `shell/calendar-app.qml`: the window's entry; `shell/modules/calendar/` (data, `CalendarLink`, `CalendarAccounts`), `shell/designs/minimal/calendar/` (views, popover, sheet, editor, lock entry, `window/`, `accounts/`), all linked into Spectra's shell.
 - `nix/`: the package.
 - Spectra side: [`shell: crates/calendar-client`](https://github.com/spectra-org/shell/blob/master/crates/calendar-client) (the daemon's client); the widget frame `CalendarWidget` and `CalendarMenu` in Spectra's minimal design.

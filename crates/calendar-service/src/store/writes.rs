@@ -50,10 +50,9 @@ pub fn kind(f: &Fail) -> &'static str {
             DavError::NotFound => "not_found",
             DavError::Conflict => "conflict",
             DavError::Net(_) => "offline",
-            DavError::Status(_)
-            | DavError::BadReply
-            | DavError::Redirect
-            | DavError::NoCalendars => "server",
+            DavError::Status(_) | DavError::BadReply | DavError::Redirect | DavError::NoHome(_) => {
+                "server"
+            }
         },
     }
 }
