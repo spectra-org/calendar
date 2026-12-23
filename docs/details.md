@@ -22,6 +22,16 @@ since 090, like [music](https://github.com/spectra-org/music).
   app entry `calendar-app.qml`. The widget frame lives in Spectra's design.
 - `nix/`: the package (`nix build .#spectra-calendar`).
 
+## What it supports
+
+| Server | Sign-in |
+| --- | --- |
+| Nextcloud | in the browser (Login Flow v2); an app password is made. Or use the Nextcloud account your other Spectra apps share: no sign-in |
+| Other CalDAV servers | address, user and password |
+
+Events can be read, added, changed and deleted; tasks (VTODO) are not shown. Passwords go to the keyring, or come from a `password_file` or `password_command`.
+
+
 ## How it works now
 
 - One service per session, `spectra-calendar serve`, does CalDAV discovery, ctag sync, repeat expansion, writes (ETag-checked), the cache and the privacy cut. Socket `$XDG_RUNTIME_DIR/spectra-calendar.sock` (or `<SPECTRA_SOCKET>-calendar`), its own bus (`hub.rs`), log `calendar/service.log` in the state dir.
