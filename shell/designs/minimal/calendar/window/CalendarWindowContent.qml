@@ -43,6 +43,9 @@ FocusScope {
     // left in Week and Month when it is in the second half of the week.
     readonly property bool sheetLeft: selected !== null && (CalendarDesk.view === "week" || CalendarDesk.view === "month") && CalendarDesk.query === "" && (C.weekday(selected.d0) - Calendar.weekStart + 7) % 7 >= 4
     property bool sheetOpen: false
+    // The strip above the cards for the window's own buttons (none without them).
+    readonly property real barHeight: controls.shown ? Look.control.sm + 2 * Look.space.xs : 0
+    readonly property real inset: barHeight > 0 ? barHeight : Look.space.md
 
     // The forms' and the sidebar's menus and date picker.
     function openMenu(items: var, anchor: Item, cb: var): void {
@@ -187,9 +190,9 @@ FocusScope {
     Row {
         id: body
         x: Look.space.md
-        y: Look.space.md
+        y: root.inset
         width: parent.width - 2 * Look.space.md
-        height: parent.height - 2 * Look.space.md
+        height: parent.height - root.inset - Look.space.md
         spacing: Look.space.md
 
         Item {
@@ -279,7 +282,7 @@ FocusScope {
         id: sidebar
         visible: root.sidebarShown || (root.narrow && root.drawer)
         x: Look.space.md
-        y: Look.space.md
+        y: root.inset
         height: body.height
         host: root
         busy: root.busy || root.hidden
@@ -299,6 +302,24 @@ FocusScope {
         host: root
         floating: true
         z: 2
+    }
+
+    // The empty strip moves the window when the desktop draws no title bar;
+    // the window's own minimize, maximize and close at its end.
+    WindowDragArea {
+        width: root.width
+        height: root.barHeight
+    }
+    Item {
+        x: root.width - Look.space.md - controls.width
+        y: 0
+        width: controls.width
+        height: root.barHeight
+        z: 6
+        WindowControls {
+            id: controls
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 
     CalendarUndoSnack {
