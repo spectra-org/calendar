@@ -49,7 +49,7 @@ stdenvNoCC.mkDerivation {
         ${spectra-qml-kit.linkIn} shell
         cp -rL shell $out/share/spectra-calendar/shell
         chmod -R u+w $out/share/spectra-calendar/shell
-        install -Dm644 nix/spectra-calendar.svg $out/share/icons/hicolor/scalable/apps/spectra-calendar.svg
+        ${spectra-qml-kit.installIcon} nix/icon-template.svg spectra-calendar $out
         wrapProgram $out/bin/spectra-calendar \
           --set-default SPECTRA_QS ${quickshell}/bin/qs \
           --set-default SPECTRA_CALENDAR $out/bin/spectra-calendar \
