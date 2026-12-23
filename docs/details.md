@@ -60,7 +60,7 @@ Spectra. Config `[window]` in calendar.toml (`[calendar.window]` in
 config.toml): `window = "float"` (default) | `"tile"` | `"rules"`,
 `close = "hide"` (default) | `"quit"`, `view = "week"` (default) | `"day"` |
 `"month"` | `"agenda"` (the view it first opens with; the dropped `"year"`
-opens Week), `sidebar = true`. Clients see them as `state.calendar.app`. In Spectra: the global
+opens Week), `sidebar = true`, `decorations = "auto"` (default) | `"app"` | `"system"` | `"none"`: `auto` puts the window's own minimize, maximize and close in a slim strip above the cards on a floating desktop (KDE, GNOME; the strip also moves the window) and nothing on a tiling one. Clients see them as `state.calendar.app`. In Spectra: the global
 `spectra:calendar` (bind it yourself: `hl.bind("<your key>",
 (hl.dsp.global("spectra:calendar")))`), `qs ipc call calendar
 open|toggle|close`, the launcher row Calendar. Keys: `?` in the window.

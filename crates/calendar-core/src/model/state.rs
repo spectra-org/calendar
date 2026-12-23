@@ -12,7 +12,7 @@ pub struct CalendarWidgetInfo {
     pub position: String,
     /// `s` (agenda), `m` (month) or `l` (month and day list).
     pub size: String,
-    /// `auto` (by size), `month`, `week`, `agenda` or `days`.
+    /// `auto` (by size), `month`, `week`, `agenda`|`year`, `sidebar`, `decorations` `auto`|`app`|`system`|`none`. or `days`.
     pub view: String,
     /// `quiet`, `bold` or `balanced`.
     pub look: String,
@@ -243,6 +243,7 @@ pub struct CalendarAppInfo {
     pub close: String,
     pub view: String,
     pub sidebar: bool,
+    pub decorations: String,
 }
 
 impl Default for CalendarAppInfo {
@@ -252,6 +253,7 @@ impl Default for CalendarAppInfo {
             close: "hide".into(),
             view: "week".into(),
             sidebar: true,
+            decorations: "auto".into(),
         }
     }
 }

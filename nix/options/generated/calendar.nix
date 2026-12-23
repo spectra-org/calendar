@@ -20,6 +20,7 @@ let
     name = o.opt { type = t.str; description = "Shown instead of the server's name."; rust = null; };
   }; };
   d.Close = t.enum [ "hide" "quit" ];
+  d.Decorations = t.enum [ "auto" "app" "system" "none" ];
   d.DockLook = t.enum [ "panel" "card" ];
   d.Follow = t.enum [ "covered" "busy" "off" ];
   d.Kind = t.enum [ "caldav" ];
@@ -62,6 +63,7 @@ let
   }; };
   d.WindowConfig = t.submodule { options = {
     close = o.opt { type = d.Close; description = "Closing hides the window (the process stays) or ends the app."; rust = "hide"; };
+    decorations = o.opt { type = d.Decorations; description = "The window's title bar and buttons: `auto` is its own minimize,\nmaximize and close in the header on a floating desktop (KDE, GNOME)\nand nothing on a tiling one (Hyprland, sway, niri, river); `app`\nalways its own buttons (no desktop title bar); `system` the\ndesktop's title bar; `none` neither (the header still moves the\nwindow, the edges resize)."; rust = "auto"; };
     sidebar = o.opt { type = t.bool; description = "Whether the window opens with its sidebar the first time (then it\nremembers)."; rust = true; };
     view = o.opt { type = d.WindowView; description = "The view the window opens with the first time (then it remembers)."; rust = "week"; };
     window = o.opt { type = d.WindowPlace; description = "How the window is placed: opened about 1760x1040 so Hyprland floats\nand centres it, left to Hyprland (tiled), or to the user's rules."; rust = "float"; };

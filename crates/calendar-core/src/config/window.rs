@@ -15,6 +15,15 @@ str_enum!(
     /// Closing hides the window (the process stays) or ends the app.
     Close { Hide => "hide", Quit => "quit" } default Hide
 );
+str_enum!(
+    /// The window's title bar and buttons: `auto` is its own minimize,
+    /// maximize and close in the header on a floating desktop (KDE, GNOME)
+    /// and nothing on a tiling one (Hyprland, sway, niri, river); `app`
+    /// always its own buttons (no desktop title bar); `system` the
+    /// desktop's title bar; `none` neither (the header still moves the
+    /// window, the edges resize).
+    Decorations { Auto => "auto", App => "app", System => "system", None => "none" } default Auto
+);
 /// The view the window opens with the first time (then it remembers).
 #[derive(
     Deserialize, serde::Serialize, schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, Default,
@@ -52,6 +61,7 @@ pub struct WindowConfig {
     /// Whether the window opens with its sidebar the first time (then it
     /// remembers).
     pub sidebar: bool,
+    pub decorations: Decorations,
 }
 
 impl Default for WindowConfig {
@@ -61,6 +71,7 @@ impl Default for WindowConfig {
             close: Close::Hide,
             view: WindowView::Week,
             sidebar: true,
+            decorations: Decorations::Auto,
         }
     }
 }
@@ -73,6 +84,7 @@ impl WindowConfig {
             close: self.close.as_str().into(),
             view: self.view.as_str().into(),
             sidebar: self.sidebar,
+            decorations: self.decorations.as_str().into(),
         }
     }
 }

@@ -17,9 +17,10 @@ fn defaults() {
             i.window.as_str(),
             i.close.as_str(),
             i.view.as_str(),
-            i.sidebar
+            i.sidebar,
+            i.decorations.as_str()
         ),
-        ("float", "hide", "week", true)
+        ("float", "hide", "week", true, "auto")
     );
     assert_eq!(crate::model::CalendarAppInfo::default(), i);
 }
@@ -36,6 +37,7 @@ fn every_value_parses() {
             close: Close::Quit,
             view: WindowView::Agenda,
             sidebar: false,
+            decorations: Decorations::Auto,
         }
     );
     c.validate().unwrap();
@@ -75,4 +77,14 @@ fn older_peers_without_app_parse() {
     v.as_object_mut().unwrap().remove("app");
     let i: crate::model::CalendarInfo = serde_json::from_value(v).unwrap();
     assert_eq!(i.app, crate::model::CalendarAppInfo::default());
+}
+
+#[test]
+fn the_window_decorations_parse() {
+    for v in ["auto", "app", "system", "none"] {
+        let c = cfg(&format!("[window]\ndecorations = \"{v}\"\n")).unwrap();
+        assert_eq!(c.window.decorations.as_str(), v);
+        assert_eq!(c.base_info(false).app.decorations, v);
+    }
+    assert!(cfg("[window]\ndecorations = \"both\"\n").is_err());
 }
