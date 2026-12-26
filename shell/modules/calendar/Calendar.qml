@@ -90,15 +90,17 @@ Singleton {
     readonly property string today: C.localDay(now)
     readonly property int nowMinute: now.getHours() * 60 + now.getMinutes()
 
-    // Ticks at each full minute (so today turns at midnight).
+    // Reads the wall clock every second and moves on at a new minute (so today
+    // turns at midnight): a timer aimed at the next minute runs on the
+    // monotonic clock and would be late by the time spent asleep.
     Timer {
-        id: tick
         running: root.fixedNow === null
-        interval: 60000 - Date.now() % 60000 + 50
+        repeat: true
+        interval: 1000
         onTriggered: {
-            root.liveNow = new Date();
-            interval = 60000 - Date.now() % 60000 + 50;
-            restart();
+            const t = new Date();
+            if (Math.floor(t.getTime() / 60000) !== Math.floor(root.liveNow.getTime() / 60000))
+                root.liveNow = t;
         }
     }
 
